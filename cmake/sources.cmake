@@ -51,6 +51,7 @@ set(MESHCLIENT_SOURCES
     ${MESHCLIENT_ROOT}/src/core/maps/map_packs.c
     ${MESHCLIENT_ROOT}/src/core/update/version.c
     ${MESHCLIENT_ROOT}/src/transport/transport_registry.c
+    ${MESHCLIENT_ROOT}/src/transport/host/host_transport.c
     ${MESHCLIENT_ROOT}/src/transport/stream_link.c
     ${MESHCLIENT_ROOT}/src/transport/ble/ble_dfu.c
     ${MESHCLIENT_ROOT}/src/transport/ble/ble_hci.c

@@ -23,6 +23,7 @@
 #include "inkwell/base/time.h"
 #include "inkwell/ble/central.h"
 #include "mesh/app/app.h"
+#include "mesh/app/host.h"
 #include "mesh/core/config.h"
 #include "mesh/core/meshcore.h"
 #include "mesh/core/message.h"
@@ -33,6 +34,7 @@
 #include "mesh/i18n/strings.h"
 #include "mesh/proto/stream_framing.h"
 #include "mesh/transport/ble.h"
+#include "mesh/transport/host.h"
 #include "mesh/transport/serial.h"
 #include "mesh/transport/serial_usb.h"
 #include "mesh/transport/transport.h"
@@ -7485,5 +7487,140 @@ MESH_TEST_CASE(app_reads_the_brick_wording_without_a_window, unit) {
     }
     MESH_TEST_FAIL_IF(!ready, "app init failed");
     MESH_TEST_FAIL_IF(desktop, "a run that got no window kept the window's wording");
+    record_success(test_name);
+}
+
+/* ------------------------------------------------------------------ a firmware's radio and panel
+ */
+
+/* The radio a host link reaches: what the client sent it, and a pipe for its descriptor. */
+struct app_host_radio {
+    int pipe[2];
+    uint8_t first[16];
+    size_t first_len;
+    size_t sent;
+};
+
+static int app_host_send(void *ctx, const uint8_t *frame, size_t len) {
+    struct app_host_radio *radio = ctx;
+    if (radio->sent++ == 0U) {
+        radio->first_len = len < sizeof radio->first ? len : sizeof radio->first;
+        memcpy(radio->first, frame, radio->first_len);
+    }
+    return 0;
+}
+
+static int app_host_receive(void *ctx, uint8_t *out, size_t cap) {
+    (void)ctx;
+    (void)out;
+    (void)cap;
+    return 0;
+}
+
+/* The panel: what its init was handed. */
+static const struct mesh_app_host_ui *g_app_host_ui;
+
+static int app_host_ui_init(void **state, void *userdata) {
+    g_app_host_ui = userdata;
+    *state = &g_app_host_ui;
+    return 0;
+}
+
+static void app_host_ui_shutdown(void *state, void *userdata) {
+    (void)state;
+    (void)userdata;
+}
+
+static void app_host_ui_present(void *state, const void *snapshot, void *userdata) {
+    (void)state;
+    (void)snapshot;
+    (void)userdata;
+}
+
+static const struct inkcell_backend k_app_host_ui = {
+    .name = "host-test",
+    .init = app_host_ui_init,
+    .shutdown = app_host_ui_shutdown,
+    .present = app_host_ui_present,
+};
+
+/* A firmware that supplies a radio and a panel gets both used: its panel over every other
+   backend, handed what draws a frame and where presses go; its radio as the link, spoken to in
+   Tern and opened with HELLO; and nothing scanned for while it is up. */
+MESH_TEST_CASE(app_uses_the_firmwares_radio_and_panel, unit) {
+    const char *failure = NULL;
+    char home_dir[APP_TEST_HOME_CAP];
+    if (!app_test_home(home_dir, sizeof home_dir, "host")) {
+        record_failure(test_name, "mkdtemp failed");
+        return;
+    }
+    struct app_host_radio radio = {0};
+    if (pipe(radio.pipe) != 0) {
+        record_failure(test_name, "pipe failed");
+        return;
+    }
+    const struct mesh_host_link link = {
+        .ctx = &radio,
+        .send = app_host_send,
+        .receive = app_host_receive,
+        .fd = radio.pipe[0],
+        .name = "built-in",
+    };
+    struct mesh_app_config config = mesh_app_config_default();
+    config.run_mode = MESH_APP_RUN_FOREGROUND;
+    config.enable_serial = false;
+    config.host_link = &link;
+    config.host_ui = &k_app_host_ui;
+    g_app_host_ui = NULL;
+
+    struct mesh_app app;
+    memset(&app, 0, sizeof app);
+    bool app_ready = false;
+    if (mesh_app_init(&app, &config) != 0) {
+        failure = "app init failed";
+        goto cleanup;
+    }
+    app_ready = true;
+    if (g_app_host_ui == NULL || g_app_host_ui->app == NULL || g_app_host_ui->loop != &app.loop ||
+        g_app_host_ui->on_key == NULL || g_app_host_ui->on_text == NULL ||
+        g_app_host_ui->text_active == NULL || g_app_host_ui->userdata != &app ||
+        !app.ui_backend_reads_input) {
+        failure = "the firmware's panel was not chosen and handed its context";
+        goto cleanup;
+    }
+    if (mesh_app_bound_protocol(&app) != MESH_APP_PROTOCOL_TERN) {
+        failure = "the links do not speak Tern";
+        goto cleanup;
+    }
+    if (mesh_transport_registry_start_all(&app.transport_registry, &app.config, &app.loop) < 0) {
+        failure = "transport start failed";
+        goto cleanup;
+    }
+    if (radio.sent == 0U || radio.first_len < 1U || radio.first[0] != 0x01U) {
+        failure = "the radio was not opened with HELLO";
+        goto cleanup;
+    }
+    const char *identifier = mesh_app_connected_identifier();
+    if (identifier == NULL || strcmp(identifier, "built-in") != 0 ||
+        mesh_app_active_transport() == mesh_ble_transport()) {
+        failure = "the radio is not the active, connected link";
+        goto cleanup;
+    }
+    mesh_app_autoconnect(&app);
+    if (mesh_app_link_connecting()) {
+        failure = "auto-connect looked for another radio";
+        goto cleanup;
+    }
+
+cleanup:
+    if (app_ready) {
+        mesh_app_shutdown(&app);
+    }
+    (void)close(radio.pipe[0]);
+    (void)close(radio.pipe[1]);
+    if (failure != NULL) {
+        record_failure(test_name, failure);
+        return;
+    }
     record_success(test_name);
 }

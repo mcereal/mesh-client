@@ -26,6 +26,9 @@ struct mesh_app_config mesh_app_config_default(void) {
     config.enable_tcp = true;
     config.preferred_tcp_host[0] = '\0';
     config.ui_control_path[0] = '\0';
+    /* A program of its own: no firmware around it supplying a radio or a panel. */
+    config.host_link = NULL;
+    config.host_ui = NULL;
     return config;
 }
 

@@ -28,6 +28,7 @@
 #include "mesh/map/stack.h"
 #include "mesh/proto/ble_profile.h"
 #include "mesh/transport/ble.h"
+#include "mesh/transport/host.h"
 #include "mesh/transport/serial.h"
 #include "mesh/transport/tcp.h"
 #include "mesh/ui/backends/cli.h"
@@ -88,7 +89,19 @@ static struct mesh_transport *mesh_app_transport_for_kind(uint8_t kind) {
     return mesh_ble_transport();
 }
 
+/* The host link, when the program the client runs in supplied one and it is up: see
+   mesh/transport/host.h. It is the radio then, whatever the other links are doing. */
+static struct mesh_transport *g_host_transport;
+
+static struct mesh_transport *mesh_app_host_transport_up(void) {
+    return mesh_host_transport_connected(g_host_transport) ? g_host_transport : NULL;
+}
+
 struct mesh_transport *mesh_app_active_transport(void) {
+    struct mesh_transport *host = mesh_app_host_transport_up();
+    if (host != NULL) {
+        return host;
+    }
     struct mesh_transport *serial = mesh_serial_transport();
     struct mesh_transport *ble = mesh_ble_transport();
     struct mesh_transport *tcp = mesh_tcp_transport();
@@ -115,6 +128,10 @@ struct mesh_transport *mesh_app_active_transport(void) {
 }
 
 const char *mesh_app_connected_identifier(void) {
+    const char *host = mesh_host_transport_name(mesh_app_host_transport_up());
+    if (host != NULL && host[0] != '\0') {
+        return host;
+    }
     const char *port = mesh_serial_transport_connected_port(mesh_serial_transport());
     if (port != NULL && port[0] != '\0') {
         return port;
@@ -757,10 +774,46 @@ static bool mesh_app_select_fb(struct mesh_app *app, const struct inkcell_backen
     return true;
 }
 
+/*
+ * The firmware's own panel (mesh_app_config.host_ui): a backend the program around the client
+ * supplies, handed what draws a frame and where the device's presses go. It reads its own keys,
+ * so no input of the client's is opened. Ahead of every other choice: a firmware that supplied a
+ * panel has no other.
+ */
+static bool mesh_app_select_host(struct mesh_app *app, const struct inkcell_backend **backend,
+                                 void **userdata) {
+    if (app->config.host_ui == NULL) {
+        return false;
+    }
+    *backend = app->config.host_ui;
+    app->ui_host_context = (struct mesh_app_host_ui){
+        .app = fb_app_vtable(),
+        .loop = &app->loop,
+        .on_key = mesh_app_on_ui_window_key,
+        .on_text = mesh_app_on_ui_text,
+        .text_active = mesh_app_ui_text_active,
+        .request_frame = mesh_app_ui_request_frame,
+        .userdata = app,
+    };
+    *userdata = &app->ui_host_context;
+    app->ui_backend_reads_input = true;
+    return true;
+}
+
 static const struct inkcell_backend *mesh_app_select_backend(struct mesh_app *app,
                                                              void **userdata) {
     if (userdata != NULL) {
         *userdata = NULL;
+    }
+    {
+        const struct inkcell_backend *host = NULL;
+        void *host_userdata = NULL;
+        if (mesh_app_select_host(app, &host, &host_userdata)) {
+            if (userdata != NULL) {
+                *userdata = host_userdata;
+            }
+            return host;
+        }
     }
 
     const char *requested = getenv("MESHCLIENT_UI_BACKEND");
@@ -1047,6 +1100,10 @@ bool mesh_app_handoff_answer_pin(struct mesh_app *app, struct mesh_transport *bl
 void mesh_app_autoconnect(struct mesh_app *app) {
     if (app == NULL || app->autoconnect_disabled || app->autoconnect_held ||
         app->config.run_mode != MESH_APP_RUN_FOREGROUND) {
+        return;
+    }
+    /* A radio inside the program is the radio: there is nothing to look for. */
+    if (mesh_app_host_transport_up() != NULL) {
         return;
     }
     mesh_app_handoff_follow_name(app);
@@ -1927,6 +1984,19 @@ int mesh_app_init(struct mesh_app *app, const struct mesh_app_config *config) {
         return result;
     }
 
+    g_host_transport = NULL;
+    if (app->config.host_link != NULL) {
+        g_host_transport = mesh_host_transport(app->config.host_link);
+        result = mesh_transport_registry_register(&app->transport_registry, g_host_transport);
+        if (result < 0) {
+            inkwell_log_error("app", "Failed to register the host link: %d", result);
+            mesh_ui_controller_shutdown(&app->ui_controller);
+            mesh_ui_store_shutdown(&app->ui_store);
+            inkwell_loop_shutdown(&app->loop);
+            return result;
+        }
+    }
+
     /* One conversation for both links, so switching between them keeps the message log. */
     mesh_session_init(&app->session);
     /* Before the seed below, which is silent anyway: a node handed back from the card was
@@ -1947,6 +2017,11 @@ int mesh_app_init(struct mesh_app *app, const struct mesh_app_config *config) {
     const struct mesh_protocol protocol = mesh_session_protocol(&app->session);
     const struct mesh_protocol tapped = mesh_protocol_tap_bind(&app->link_tap, &protocol);
     mesh_transport_registry_set_protocol(&app->transport_registry, &tapped);
+    /* A radio inside the program is a Tern node (mesh/transport/host.h), and every link speaks
+       what it does. */
+    if (g_host_transport != NULL) {
+        mesh_app_bind_protocol(app, MESH_APP_PROTOCOL_TERN);
+    }
 
     return 0;
 }
