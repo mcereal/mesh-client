@@ -9,6 +9,7 @@
 #include "mesh/utils/file.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -377,7 +378,7 @@ int mesh_map_source_open_pack(const char *path, struct mesh_map_source *out) {
     out->has = pack_has;
     out->close = pack_close;
     out->context = pack;
-    inkwell_log_info("map", "Opened tile pack %s: %u tiles, zoom %u-%u", path, count,
+    inkwell_log_info("map", "Opened tile pack %s: %" PRIu32 " tiles, zoom %u-%u", path, count,
                      (unsigned)out->info.min_zoom, (unsigned)out->info.max_zoom);
     return 0;
 }

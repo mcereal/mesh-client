@@ -98,14 +98,16 @@ static void mesh_ui_backend_cli_print_handshake(struct mesh_ui_backend_cli_conte
     const struct mesh_ui_handshake_state *handshake = &snapshot->handshake;
 
     mesh_ui_backend_cli_write(
-        context, "[cli-ui] Handshake: nodes=%" PRIu32 ", request=%s(%u) config=%s(%u)\n",
+        context,
+        "[cli-ui] Handshake: nodes=%" PRIu32 ", request=%s(%" PRIu32 ") config=%s(%" PRIu32 ")\n",
         handshake->node_count, handshake->request_in_flight ? "pending" : "idle",
         handshake->request_id, handshake->config_complete ? "done" : "pending",
         handshake->config_complete_id);
 
     if (handshake->has_my_info) {
         mesh_ui_backend_cli_write(
-            context, "[cli-ui]   my_node=%u short=%s nodedb=%u reboots=%u\n",
+            context,
+            "[cli-ui]   my_node=%" PRIu32 " short=%s nodedb=%" PRIu32 " reboots=%" PRIu32 "\n",
             handshake->my_info.node_num,
             handshake->my_short_name[0] != '\0' ? handshake->my_short_name : "<unset>",
             handshake->my_info.nodedb_entries, handshake->my_info.reboot_count);
@@ -123,11 +125,11 @@ static void mesh_ui_backend_cli_print_handshake(struct mesh_ui_backend_cli_conte
         if (node->node_id == 0U && node->long_name[0] == '\0' && node->short_name[0] == '\0') {
             continue;
         }
-        mesh_ui_backend_cli_write(context, "[cli-ui]   node %u: %s (%s) last=%u snr=%.2f",
-                                  node->node_id,
-                                  node->long_name[0] != '\0' ? node->long_name : "<long?>",
-                                  node->short_name[0] != '\0' ? node->short_name : "<short?>",
-                                  node->last_heard, (double)node->snr);
+        mesh_ui_backend_cli_write(
+            context, "[cli-ui]   node %" PRIu32 ": %s (%s) last=%" PRIu32 " snr=%.2f",
+            node->node_id, node->long_name[0] != '\0' ? node->long_name : "<long?>",
+            node->short_name[0] != '\0' ? node->short_name : "<short?>", node->last_heard,
+            (double)node->snr);
         if (node->has_hops_away) {
             mesh_ui_backend_cli_write(context, " hops=%u", node->hops_away);
         }
@@ -180,11 +182,11 @@ static void mesh_ui_backend_cli_print_nav(struct mesh_ui_backend_cli_context *co
     mesh_ui_nav_conversation_name(nav, convo, sizeof convo);
     char masked[MESH_UI_DRAFT_MAX];
     const char *shown = mesh_ui_nav_kb_shown(nav, masked, sizeof masked, NULL);
-    mesh_ui_backend_cli_write(context, "[cli-ui] Screen: %s row %u, to %s, showing %s%s%s%s%s\n",
-                              mesh_ui_screen_name(nav->screen), nav->cursor[nav->screen],
-                              nav->target_name, convo, nav->keyboard_open ? " [keyboard: " : "",
-                              nav->keyboard_open ? shown : "", nav->keyboard_open ? "]" : "",
-                              nav->toast.text[0] != '\0' ? " | " : "");
+    mesh_ui_backend_cli_write(
+        context, "[cli-ui] Screen: %s row %" PRIu32 ", to %s, showing %s%s%s%s%s\n",
+        mesh_ui_screen_name(nav->screen), nav->cursor[nav->screen], nav->target_name, convo,
+        nav->keyboard_open ? " [keyboard: " : "", nav->keyboard_open ? shown : "",
+        nav->keyboard_open ? "]" : "", nav->toast.text[0] != '\0' ? " | " : "");
     if (nav->toast.text[0] != '\0') {
         mesh_ui_backend_cli_write(context, "[cli-ui] %s\n", nav->toast.text);
     }

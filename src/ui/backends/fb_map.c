@@ -32,6 +32,7 @@
 #include "mesh/ui/waypoints.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -935,8 +936,9 @@ static bool fb_map_draw_basemap(struct inkcell_draw_state *state,
     }
     mesh_map_tile_cache_note_absent(&basemap->cache, next.key);
     if (length != 0) {
-        inkwell_log_warn("ui", "Map tile z%u/%u/%u will not draw: %s", (unsigned)next.key.zoom,
-                         next.key.x, next.key.y, strerror(length < 0 ? -length : -decoded));
+        inkwell_log_warn("ui", "Map tile z%u/%" PRIu32 "/%" PRIu32 " will not draw: %s",
+                         (unsigned)next.key.zoom, next.key.x, next.key.y,
+                         strerror(length < 0 ? -length : -decoded));
     }
     return drew;
 }

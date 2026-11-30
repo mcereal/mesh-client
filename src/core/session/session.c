@@ -330,7 +330,7 @@ int mesh_session_begin_handshake(struct mesh_session *session) {
         return result;
     }
 
-    inkwell_log_info("session", "Requested config sync (request_id=%u)", request_id);
+    inkwell_log_info("session", "Requested config sync (request_id=%" PRIu32 ")", request_id);
     return 0;
 }
 
@@ -380,7 +380,7 @@ static bool mesh_session_node_known(const struct mesh_session *session, uint32_t
  */
 static void mesh_session_default_identity(struct mesh_node_summary *summary) {
     const unsigned suffix = (unsigned)(summary->node_id & 0xffffU);
-    snprintf(summary->user_id, sizeof summary->user_id, "!%08x", summary->node_id);
+    snprintf(summary->user_id, sizeof summary->user_id, "!%08" PRIx32, summary->node_id);
     snprintf(summary->short_name, sizeof summary->short_name, "%04x", suffix);
     snprintf(summary->long_name, sizeof summary->long_name, "Meshtastic %04x", suffix);
     summary->has_user = false;
@@ -443,14 +443,15 @@ static struct mesh_node_summary *mesh_session_node_slot_from(struct mesh_session
         if (summary == NULL) {
             if (!session->node_cache_warned) {
                 inkwell_log_warn("session",
-                                 "Node roster full (%u) and nothing evictable; 0x%08x "
+                                 "Node roster full (%u) and nothing evictable; 0x%08" PRIx32 " "
                                  "and any further nodes dropped",
                                  (unsigned)MESH_SESSION_MAX_NODES, node_id);
                 session->node_cache_warned = true;
             }
             return NULL;
         }
-        inkwell_log_debug("session", "Roster full; node 0x%08x makes room for 0x%08x",
+        inkwell_log_debug("session",
+                          "Roster full; node 0x%08" PRIx32 " makes room for 0x%08" PRIx32,
                           summary->node_id, node_id);
     } else {
         summary = &handshake->nodes[handshake->node_count++];
@@ -597,9 +598,9 @@ static void mesh_session_apply_position(struct mesh_node_summary *summary,
        the node keeps the last fix we believed, which is the same answer as for a packet that
        carried no coordinates at all. */
     if (!mesh_geo_coords_valid(position->latitude_i, position->longitude_i)) {
-        inkwell_log_debug("session",
-                          "Node 0x%08x sent an out-of-range fix (%d, %d); keeping the last",
-                          summary->node_id, (int)position->latitude_i, (int)position->longitude_i);
+        inkwell_log_debug(
+            "session", "Node 0x%08" PRIx32 " sent an out-of-range fix (%d, %d); keeping the last",
+            summary->node_id, (int)position->latitude_i, (int)position->longitude_i);
         return;
     }
     summary->position.valid = true;
@@ -845,9 +846,9 @@ static void mesh_session_store_node_summary(struct mesh_session *session,
         mesh_session_apply_device_metrics(summary, &info->device_metrics, info->last_heard);
     }
 
-    inkwell_log_debug("session", "Cached node %u (%s) last_heard=%u%s", summary->node_id,
-                      summary->has_user ? summary->short_name : "unnamed", summary->last_heard,
-                      summary->via_mqtt ? " via_mqtt" : "");
+    inkwell_log_debug("session", "Cached node %" PRIu32 " (%s) last_heard=%" PRIu32 "%s",
+                      summary->node_id, summary->has_user ? summary->short_name : "unnamed",
+                      summary->last_heard, summary->via_mqtt ? " via_mqtt" : "");
 
     /* The radio's database names our own node too, and a record with no heard time is one the
        radio was told about rather than heard - a contact added from a link. */
@@ -908,7 +909,8 @@ void mesh_session_model_adopt_radio(struct mesh_session *session, uint32_t node_
         return;
     }
     if (session->roster_node != 0U && session->roster_node != node_num) {
-        inkwell_log_info("session", "Radio changed (0x%08x -> 0x%08x); dropping the roster",
+        inkwell_log_info("session",
+                         "Radio changed (0x%08" PRIx32 " -> 0x%08" PRIx32 "); dropping the roster",
                          session->roster_node, node_num);
         mesh_session_clear_nodes(session);
         mesh_session_forget_radio(session);
@@ -1102,7 +1104,8 @@ static uint32_t mesh_session_touch_node_from_packet(struct mesh_session *session
     }
     const uint32_t previous = summary->last_heard;
     if (!known) {
-        inkwell_log_info("session", "Node 0x%08x heard before its NodeInfo; added to the cache",
+        inkwell_log_info("session",
+                         "Node 0x%08" PRIx32 " heard before its NodeInfo; added to the cache",
                          packet->from);
     }
 
@@ -1223,7 +1226,7 @@ static void mesh_session_apply_packet_details(struct mesh_session *session,
     case meshtastic_PortNum_NODEINFO_APP: {
         meshtastic_User user = meshtastic_User_init_default;
         if (!pb_decode(&stream, meshtastic_User_fields, &user)) {
-            inkwell_log_debug("session", "Bad NODEINFO_APP from 0x%08x: %s", packet->from,
+            inkwell_log_debug("session", "Bad NODEINFO_APP from 0x%08" PRIx32 ": %s", packet->from,
                               PB_GET_ERROR(&stream));
             return;
         }
@@ -1231,14 +1234,14 @@ static void mesh_session_apply_packet_details(struct mesh_session *session,
             return;
         }
         mesh_session_apply_user(summary, &user);
-        inkwell_log_debug("session", "Node 0x%08x introduced itself as %s", packet->from,
+        inkwell_log_debug("session", "Node 0x%08" PRIx32 " introduced itself as %s", packet->from,
                           summary->short_name);
         break;
     }
     case meshtastic_PortNum_POSITION_APP: {
         meshtastic_Position position = meshtastic_Position_init_default;
         if (!pb_decode(&stream, meshtastic_Position_fields, &position)) {
-            inkwell_log_debug("session", "Bad POSITION_APP from 0x%08x: %s", packet->from,
+            inkwell_log_debug("session", "Bad POSITION_APP from 0x%08" PRIx32 ": %s", packet->from,
                               PB_GET_ERROR(&stream));
             return;
         }
@@ -1251,8 +1254,8 @@ static void mesh_session_apply_packet_details(struct mesh_session *session,
     case meshtastic_PortNum_NEIGHBORINFO_APP: {
         meshtastic_NeighborInfo info = meshtastic_NeighborInfo_init_default;
         if (!pb_decode(&stream, meshtastic_NeighborInfo_fields, &info)) {
-            inkwell_log_debug("session", "Bad NEIGHBORINFO_APP from 0x%08x: %s", packet->from,
-                              PB_GET_ERROR(&stream));
+            inkwell_log_debug("session", "Bad NEIGHBORINFO_APP from 0x%08" PRIx32 ": %s",
+                              packet->from, PB_GET_ERROR(&stream));
             return;
         }
         /* The reporting node, not the one that handed it to us. `summary` above is the
@@ -1264,7 +1267,7 @@ static void mesh_session_apply_packet_details(struct mesh_session *session,
             return;
         }
         mesh_session_apply_neighbors(owner, &info, heard);
-        inkwell_log_debug("session", "Node 0x%08x reports %u neighbour%s", reporter,
+        inkwell_log_debug("session", "Node 0x%08" PRIx32 " reports %u neighbour%s", reporter,
                           (unsigned)owner->neighbors.count,
                           owner->neighbors.count == 1U ? "" : "s");
         break;
@@ -1272,7 +1275,7 @@ static void mesh_session_apply_packet_details(struct mesh_session *session,
     case meshtastic_PortNum_TELEMETRY_APP: {
         meshtastic_Telemetry telemetry = meshtastic_Telemetry_init_default;
         if (!pb_decode(&stream, meshtastic_Telemetry_fields, &telemetry)) {
-            inkwell_log_debug("session", "Bad TELEMETRY_APP from 0x%08x: %s", packet->from,
+            inkwell_log_debug("session", "Bad TELEMETRY_APP from 0x%08" PRIx32 ": %s", packet->from,
                               PB_GET_ERROR(&stream));
             return;
         }
@@ -1404,7 +1407,8 @@ static void mesh_session_handle_store_forward(struct mesh_session *session,
     }
     mesh_session_emit_message(session, appended, false);
     mesh_store_forward_stored(&session->store_forward);
-    inkwell_log_info("session", "Store & Forward replayed a message from 0x%08x on channel %u",
+    inkwell_log_info("session",
+                     "Store & Forward replayed a message from 0x%08" PRIx32 " on channel %u",
                      replayed.from, (unsigned)replayed.channel);
 }
 
@@ -1427,7 +1431,8 @@ static bool mesh_session_handle_traceroute(struct mesh_session *session,
         data->request_id != trace->packet_id) {
         /* Not an answer to ours: a trace passing through, or one we have already given up on.
            Claimed anyway - a RouteDiscovery is not a message and has no business in the log. */
-        inkwell_log_debug("session", "Ignoring TRACEROUTE_APP from 0x%08x (request %u)",
+        inkwell_log_debug("session",
+                          "Ignoring TRACEROUTE_APP from 0x%08" PRIx32 " (request %" PRIu32 ")",
                           packet->from, data->request_id);
         return true;
     }
@@ -1470,8 +1475,8 @@ static bool mesh_session_handle_traceroute(struct mesh_session *session,
         (uint8_t)(route.route_back_count > UINT8_MAX ? UINT8_MAX : route.route_back_count);
     trace->completed = mesh_session_wall_clock();
     trace->state = MESH_TRACEROUTE_DONE;
-    inkwell_log_info("session", "Traceroute to 0x%08x: %u hops out, %u back", trace->target,
-                     (unsigned)trace->route_count, (unsigned)trace->back_count);
+    inkwell_log_info("session", "Traceroute to 0x%08" PRIx32 ": %u hops out, %u back",
+                     trace->target, (unsigned)trace->route_count, (unsigned)trace->back_count);
     mesh_session_model_note_trace(session);
     return true;
 }
@@ -1654,9 +1659,9 @@ static void mesh_session_handle_queue_status(struct mesh_session *session,
     if (status->res == 0) {
         return;
     }
-    inkwell_log_warn("session", "Radio refused packet %u (error %d); %u of %u queue slots free",
-                     status->mesh_packet_id, (int)status->res, (unsigned)status->free,
-                     (unsigned)status->maxlen);
+    inkwell_log_warn(
+        "session", "Radio refused packet %" PRIu32 " (error %d); %u of %u queue slots free",
+        status->mesh_packet_id, (int)status->res, (unsigned)status->free, (unsigned)status->maxlen);
     /* `res` is a Routing_Error, the same scale mesh_message_log_mark_ack() already speaks, so
        the message log needs no new failure vocabulary for this. A queue status with no packet
        id is the radio reporting depth rather than refusing anything. */
@@ -1778,7 +1783,9 @@ void mesh_session_handle_from_radio(struct mesh_session *session, const uint8_t 
            NodeDB is a different view of the mesh, and half of what we remember may not be
            reachable through it. */
         if (session->roster_node != 0U && session->roster_node != message.my_info.my_node_num) {
-            inkwell_log_info("session", "Radio changed (0x%08x -> 0x%08x); dropping the roster",
+            inkwell_log_info("session",
+                             "Radio changed (0x%08" PRIx32 " -> 0x%08" PRIx32
+                             "); dropping the roster",
                              session->roster_node, message.my_info.my_node_num);
             mesh_session_clear_nodes(session);
             /* And everything else the old radio told us about itself. A reconnect keeps the
@@ -1800,7 +1807,7 @@ void mesh_session_handle_from_radio(struct mesh_session *session, const uint8_t 
         session->roster_node = message.my_info.my_node_num;
         handshake->has_my_info = true;
         handshake->my_info = message.my_info;
-        inkwell_log_info("session", "MyNodeInfo: node=%u, node_count=%u",
+        inkwell_log_info("session", "MyNodeInfo: node=%" PRIu32 ", node_count=%u",
                          message.my_info.my_node_num, message.my_info.nodedb_count);
         mesh_session_announce_radio(session, message.my_info.my_node_num);
         break;
@@ -1858,10 +1865,12 @@ void mesh_session_handle_from_radio(struct mesh_session *session, const uint8_t 
             session->roster_baseline = true;
             session->sync_floor_held = false;
             mesh_session_resolve_nodedb_membership(session);
-            inkwell_log_info("session", "Config sync complete for request %u",
+            inkwell_log_info("session", "Config sync complete for request %" PRIu32,
                              message.config_complete_id);
         } else {
-            inkwell_log_debug("session", "Received config_complete_id=%u (pending=%s request=%u)",
+            inkwell_log_debug("session",
+                              "Received config_complete_id=%" PRIu32 " (pending=%s request=%" PRIu32
+                              ")",
                               message.config_complete_id,
                               handshake->request_in_flight ? "yes" : "no", handshake->request_id);
         }
@@ -2159,12 +2168,14 @@ static void mesh_session_sync_clock(struct mesh_session *session) {
     }
     const uint32_t epoch = (uint32_t)now;
     if (epoch < MESH_RADIO_CLOCK_MIN_EPOCH) {
-        inkwell_log_info("session", "Not setting the radio clock: our own clock reads %u", epoch);
+        inkwell_log_info("session", "Not setting the radio clock: our own clock reads %" PRIu32,
+                         epoch);
         return;
     }
     const int queued = mesh_radio_settings_queue_time(&session->settings, epoch);
     if (queued > 0) {
-        inkwell_log_info("session", "Setting the radio clock to %u (%d requests)", epoch, queued);
+        inkwell_log_info("session", "Setting the radio clock to %" PRIu32 " (%d requests)", epoch,
+                         queued);
     } else if (queued < 0) {
         inkwell_log_warn("session", "Could not queue the radio clock: %d", queued);
     }
@@ -2192,7 +2203,7 @@ void mesh_session_tick(struct mesh_session *session, uint64_t now_ms) {
     if (trace->state == MESH_TRACEROUTE_PENDING && now_ms > trace->sent_ms &&
         now_ms - trace->sent_ms > MESH_TRACEROUTE_TIMEOUT_MS) {
         trace->state = MESH_TRACEROUTE_TIMEOUT;
-        inkwell_log_info("session", "Traceroute to 0x%08x timed out", trace->target);
+        inkwell_log_info("session", "Traceroute to 0x%08" PRIx32 " timed out", trace->target);
     }
     /*
      * And the places whose own deadline has passed, for the same reason: nothing on the mesh
@@ -2249,7 +2260,7 @@ void mesh_session_tick(struct mesh_session *session, uint64_t now_ms) {
         mesh_radio_settings_mark_unsent(&session->settings, &request, result);
     } else {
         mesh_radio_settings_mark_sent(&session->settings, request.packet_id, now_ms);
-        inkwell_log_info("session", "Sent admin request kind=%u type=%u id=%u",
+        inkwell_log_info("session", "Sent admin request kind=%u type=%u id=%" PRIu32,
                          (unsigned)request.kind, (unsigned)request.type, request.packet_id);
     }
     /* A Security write carries a private key - the radio's own, or a backup's going back. */
@@ -2297,7 +2308,7 @@ int mesh_session_set_node_ignored(struct mesh_session *session, uint32_t node_id
         return queued;
     }
     summary->is_ignored = ignored;
-    inkwell_log_info("session", "%s node 0x%08x in the NodeDB (%d requests)",
+    inkwell_log_info("session", "%s node 0x%08" PRIx32 " in the NodeDB (%d requests)",
                      ignored ? "Ignoring" : "No longer ignoring", node_id, queued);
     return queued;
 }
@@ -2360,7 +2371,7 @@ int mesh_session_request_node_info(struct mesh_session *session, uint32_t dest) 
 
     const int result = mesh_session_send_raw(session, payload, stream.bytes_written, 0U);
     if (result == 0) {
-        inkwell_log_info("session", "Asked node 0x%08x to introduce itself", dest);
+        inkwell_log_info("session", "Asked node 0x%08" PRIx32 " to introduce itself", dest);
     }
     return result;
 }
@@ -2414,7 +2425,7 @@ static int mesh_session_request_on_port(struct mesh_session *session, uint32_t d
 
     const int result = mesh_session_send_raw(session, payload, stream.bytes_written, 0U);
     if (result == 0) {
-        inkwell_log_info("session", "Asked node 0x%08x for its %s", dest, what);
+        inkwell_log_info("session", "Asked node 0x%08" PRIx32 " for its %s", dest, what);
     }
     return result;
 }
@@ -2522,11 +2533,14 @@ static int mesh_session_send_text_packet(struct mesh_session *session, uint32_t 
         *out_packet_id = request.packet_id;
     }
     if (reply_id != 0U) {
-        inkwell_log_info("session", "Queued %s id=%u about id=%u to 0x%08x on channel %u",
+        inkwell_log_info("session",
+                         "Queued %s id=%" PRIu32 " about id=%" PRIu32 " to 0x%08" PRIx32
+                         " on channel %u",
                          is_reaction ? "reaction" : "reply", request.packet_id, reply_id, dest,
                          (unsigned)channel);
     } else {
-        inkwell_log_info("session", "Queued text message id=%u to 0x%08x on channel %u",
+        inkwell_log_info("session",
+                         "Queued text message id=%" PRIu32 " to 0x%08" PRIx32 " on channel %u",
                          request.packet_id, dest, (unsigned)channel);
     }
     return 0;
@@ -2615,7 +2629,7 @@ int mesh_session_set_admin_dest(struct mesh_session *session, uint32_t node_id) 
     /* The tab was emptied by the retarget, so the refresh is not a nicety: without it every
        section would read "not loaded" until something else asked. */
     const int queued = (int)mesh_radio_settings_queue_all(&session->settings);
-    inkwell_log_info("session", "Settings now administer 0x%08x (%d requests queued)",
+    inkwell_log_info("session", "Settings now administer 0x%08" PRIx32 " (%d requests queued)",
                      node_id != 0U ? node_id : session->handshake.my_info.my_node_num, queued);
     return queued;
 }
@@ -2804,7 +2818,7 @@ int mesh_session_set_node_favorite(struct mesh_session *session, uint32_t node_i
         return queued;
     }
     summary->is_favorite = favorite;
-    inkwell_log_info("session", "%s node 0x%08x in the NodeDB (%d requests)",
+    inkwell_log_info("session", "%s node 0x%08" PRIx32 " in the NodeDB (%d requests)",
                      favorite ? "Pinned" : "Unpinned", node_id, queued);
     return queued;
 }
@@ -2831,7 +2845,7 @@ int mesh_session_toggle_node_muted(struct mesh_session *session, uint32_t node_i
     /* The wire verb is a toggle, so there is no wanted state to send and none to assume: the
        cached flag follows the request rather than leading it. */
     summary->is_muted = !summary->is_muted;
-    inkwell_log_info("session", "%s node 0x%08x in the NodeDB (%d requests)",
+    inkwell_log_info("session", "%s node 0x%08" PRIx32 " in the NodeDB (%d requests)",
                      summary->is_muted ? "Muted" : "Unmuted", node_id, queued);
     return queued;
 }
@@ -2859,8 +2873,8 @@ int mesh_session_remove_node(struct mesh_session *session, uint32_t node_id) {
     /* Drop it here too. There is no read-back, and an entry left in place would sit in the
        list looking removed-but-present until the next connection re-syncs the NodeDB. */
     (void)mesh_session_model_drop_node(session, node_id);
-    inkwell_log_info("session", "Removed node 0x%08x from the NodeDB (%d requests)", node_id,
-                     queued);
+    inkwell_log_info("session", "Removed node 0x%08" PRIx32 " from the NodeDB (%d requests)",
+                     node_id, queued);
     return queued;
 }
 
@@ -2932,7 +2946,8 @@ int mesh_session_add_contact(struct mesh_session *session, uint32_t node_id) {
      * is the node's next NodeInfo, and claiming the row early would be this client telling the
      * user a direct message will now encrypt when it may still not.
      */
-    inkwell_log_info("session", "Adding node 0x%08x to the NodeDB with its key (%d requests)",
+    inkwell_log_info("session",
+                     "Adding node 0x%08" PRIx32 " to the NodeDB with its key (%d requests)",
                      node_id, queued);
     return queued;
 }
@@ -2985,8 +3000,8 @@ int mesh_session_verify_key_begin(struct mesh_session *session, uint32_t node_id
     (void)inkwell_str_copy(name, sizeof name, summary != NULL ? summary->long_name : "");
     (void)mesh_key_verification_begin(&session->verification, node_id, name,
                                       mesh_session_wall_clock());
-    inkwell_log_info("session", "Starting key verification with 0x%08x (%d requests)", node_id,
-                     queued);
+    inkwell_log_info("session", "Starting key verification with 0x%08" PRIx32 " (%d requests)",
+                     node_id, queued);
     return queued;
 }
 
@@ -3073,9 +3088,9 @@ int mesh_session_verify_key_settle(struct mesh_session *session, bool verified) 
     if (done.nonce == 0U) {
         const size_t dropped =
             mesh_radio_settings_cancel_key_verification(&session->settings, done.remote_node);
-        inkwell_log_info("session",
-                         "Key verification with 0x%08x stopped before it began (%zu unsent)",
-                         done.remote_node, dropped);
+        inkwell_log_info(
+            "session", "Key verification with 0x%08" PRIx32 " stopped before it began (%zu unsent)",
+            done.remote_node, dropped);
         return 0;
     }
     struct mesh_node_summary *summary = NULL;
@@ -3111,7 +3126,7 @@ int mesh_session_verify_key_settle(struct mesh_session *session, bool verified) 
                                                  .peer = done.remote_node};
         mesh_session_emit(session, &event);
     }
-    inkwell_log_info("session", "Key verification with 0x%08x answered %s (%d requests)",
+    inkwell_log_info("session", "Key verification with 0x%08" PRIx32 " answered %s (%d requests)",
                      done.remote_node, verified ? "yes" : "no", queued);
     return queued;
 }
@@ -3321,7 +3336,7 @@ int mesh_session_request_ble_ota(struct mesh_session *session,
     /* Louder than the other actions' line has any need to be, and the hash is in it on
        purpose: from here the radio is held to exactly one image, and if this install has to be
        finished by hand the log is where somebody finds out which. */
-    inkwell_log_warn("session", "Requested %s of node 0x%08x for image %s (%d requests)",
+    inkwell_log_warn("session", "Requested %s of node 0x%08" PRIx32 " for image %s (%d requests)",
                      mesh_session_action_name(MESH_ADMIN_OTA_REQUEST),
                      session->handshake.my_info.my_node_num, hex, queued);
     return queued;
@@ -3377,7 +3392,7 @@ int mesh_session_radio_action(struct mesh_session *session, enum mesh_admin_requ
     }
     /* Loud on purpose: this is the one thing the Settings tab does that cannot be undone by
        pressing the opposite row, and the log is what says who asked for it. */
-    inkwell_log_warn("session", "Requested %s of node 0x%08x (%d requests)",
+    inkwell_log_warn("session", "Requested %s of node 0x%08" PRIx32 " (%d requests)",
                      mesh_session_action_name(kind), session->handshake.my_info.my_node_num,
                      queued);
     return queued;
@@ -3469,7 +3484,7 @@ int mesh_session_send_waypoint(struct mesh_session *session, const struct mesh_w
     if (result < 0) {
         return result;
     }
-    inkwell_log_info("session", "Shared waypoint %u \"%s\" on channel %u", outgoing.id,
+    inkwell_log_info("session", "Shared waypoint %" PRIu32 " \"%s\" on channel %u", outgoing.id,
                      outgoing.name, (unsigned)channel);
     /* Announced once the radio has the packet: a place kept with no link to carry it is the
        user's, but it was not shared. A re-share of somebody else's place is a share too. */
@@ -3520,7 +3535,7 @@ int mesh_session_forget_waypoint(struct mesh_session *session, uint32_t id, bool
             if (out_shared != NULL) {
                 *out_shared = true;
             }
-            inkwell_log_info("session", "Withdrew waypoint %u from channel %u", id,
+            inkwell_log_info("session", "Withdrew waypoint %" PRIu32 " from channel %u", id,
                              (unsigned)tombstone.channel);
         }
     }
@@ -3623,7 +3638,8 @@ int mesh_session_send_traceroute(struct mesh_session *session, uint32_t dest) {
         trace->state = MESH_TRACEROUTE_TIMEOUT;
         return result;
     }
-    inkwell_log_info("session", "Traceroute to 0x%08x sent (id %u)", dest, trace->packet_id);
+    inkwell_log_info("session", "Traceroute to 0x%08" PRIx32 " sent (id %" PRIu32 ")", dest,
+                     trace->packet_id);
     return 0;
 }
 
@@ -3668,8 +3684,8 @@ static int mesh_session_send_store_forward(struct mesh_session *session, bool pi
     if (ping) {
         inkwell_log_info("session", "Looking for a Store & Forward router");
     } else {
-        inkwell_log_info("session", "Asked router 0x%08x for the history from %u", request.dest,
-                         request.cursor);
+        inkwell_log_info("session", "Asked router 0x%08" PRIx32 " for the history from %" PRIu32,
+                         request.dest, request.cursor);
     }
     return 0;
 }

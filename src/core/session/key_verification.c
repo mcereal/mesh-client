@@ -3,6 +3,7 @@
 #include "inkwell/base/log.h"
 #include "inkwell/base/text.h"
 
+#include <inttypes.h>
 #include <string.h>
 
 /*
@@ -73,8 +74,9 @@ bool mesh_key_verification_begin(struct mesh_key_verification *state, uint32_t n
         return false;
     }
     if (mesh_key_verification_active(state) && state->remote_node != node_id) {
-        inkwell_log_info("verify", "Dropping the exchange with 0x%08x to start one with 0x%08x",
-                         state->remote_node, node_id);
+        inkwell_log_info(
+            "verify", "Dropping the exchange with 0x%08" PRIx32 " to start one with 0x%08" PRIx32,
+            state->remote_node, node_id);
     }
     mesh_key_verification_reset(state);
     state->we_initiated = true;
@@ -96,7 +98,7 @@ static void adopt(struct mesh_key_verification *state, uint64_t nonce, const cha
                   bool initiated, uint32_t now) {
     if (!mesh_key_verification_active(state) || state->nonce != nonce) {
         if (mesh_key_verification_active(state)) {
-            inkwell_log_info("verify", "Exchange %llu replaces %llu (node 0x%08x)",
+            inkwell_log_info("verify", "Exchange %llu replaces %llu (node 0x%08" PRIx32 ")",
                              (unsigned long long)nonce, (unsigned long long)state->nonce,
                              state->remote_node);
         }
@@ -209,7 +211,7 @@ bool mesh_key_verification_tick(struct mesh_key_verification *state, uint32_t no
     if (now - state->changed < MESH_KEY_VERIFICATION_TIMEOUT_SECONDS) {
         return false;
     }
-    inkwell_log_info("verify", "Giving up on the exchange with 0x%08x after %us",
+    inkwell_log_info("verify", "Giving up on the exchange with 0x%08" PRIx32 " after %us",
                      state->remote_node, (unsigned)(now - state->changed));
     return mesh_key_verification_settle(state, out);
 }

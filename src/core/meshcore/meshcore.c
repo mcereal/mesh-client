@@ -12,6 +12,7 @@
 #include "mesh/proto/stream_framing.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -1020,7 +1021,7 @@ static void mesh_meshcore_retry(struct mesh_meshcore *meshcore,
        keeps its place in line a while longer (MESH_MESHCORE_COMMAND_LATE_MS), though not its
        send slot. */
     if (pending->command) {
-        inkwell_log_info("meshcore", "Command %u: no reply", pending->packet_id);
+        inkwell_log_info("meshcore", "Command %" PRIu32 ": no reply", pending->packet_id);
         mesh_meshcore_notify(meshcore,
                              mesh_meshcore_node_id(pending->key, MESH_MESHCORE_PUBKEY_LEN),
                              MESH_MESHCORE_CMD_SEND_TXT_MSG, MESH_MESHCORE_ANSWER_SILENT);
@@ -1029,8 +1030,8 @@ static void mesh_meshcore_retry(struct mesh_meshcore *meshcore,
         return;
     }
     if (pending->attempt + 1U >= MESH_MESHCORE_SEND_ATTEMPTS) {
-        inkwell_log_info("meshcore", "Message %u: no ack after %u attempts", pending->packet_id,
-                         (unsigned)MESH_MESHCORE_SEND_ATTEMPTS);
+        inkwell_log_info("meshcore", "Message %" PRIu32 ": no ack after %u attempts",
+                         pending->packet_id, (unsigned)MESH_MESHCORE_SEND_ATTEMPTS);
         mesh_meshcore_pending_done(meshcore, pending, MESH_MESSAGE_ACK_FAILED);
         return;
     }
@@ -1418,7 +1419,7 @@ static bool mesh_meshcore_store_trace(struct mesh_meshcore *meshcore, uint32_t t
     struct mesh_traceroute *trace = &meshcore->model->traceroute;
     if (data->hops % 2U == 0U) {
         trace->state = MESH_TRACEROUTE_TIMEOUT;
-        inkwell_log_warn("meshcore", "Unreadable trace from 0x%08x", target);
+        inkwell_log_warn("meshcore", "Unreadable trace from 0x%08" PRIx32, target);
         return false;
     }
     const uint8_t each = (uint8_t)(data->hops / 2U);
@@ -1433,7 +1434,8 @@ static bool mesh_meshcore_store_trace(struct mesh_meshcore *meshcore, uint32_t t
     trace->hops_back = each;
     trace->state = MESH_TRACEROUTE_DONE;
     trace->completed = mesh_meshcore_clock_now(meshcore);
-    inkwell_log_info("meshcore", "Trace to 0x%08x: %u hops each way", target, (unsigned)each);
+    inkwell_log_info("meshcore", "Trace to 0x%08" PRIx32 ": %u hops each way", target,
+                     (unsigned)each);
     mesh_session_model_note_trace(meshcore->model);
     return true;
 }
@@ -1507,7 +1509,7 @@ static void mesh_meshcore_on_push(struct mesh_meshcore *meshcore, const uint8_t 
                 mesh_meshcore_decode_lpp(frame + 2U + MESH_MESHCORE_PREFIX_LEN,
                                          len - 2U - MESH_MESHCORE_PREFIX_LEN, &telemetry) == 0) {
                 mesh_meshcore_store_telemetry(meshcore, node, &telemetry);
-                inkwell_log_info("meshcore", "Readings from 0x%08x", id);
+                inkwell_log_info("meshcore", "Readings from 0x%08" PRIx32, id);
             }
             /* A late one from another node is stored, and leaves the current request its
                deadline. The same node's answer to an earlier request cannot arrive once this
@@ -1542,7 +1544,7 @@ static void mesh_meshcore_on_push(struct mesh_meshcore *meshcore, const uint8_t 
                                             len - 2U - MESH_MESHCORE_PREFIX_LEN,
                                             mesh_meshcore_adv_type(node->role), &status) == 0) {
                 mesh_meshcore_store_status(meshcore, node, &status);
-                inkwell_log_info("meshcore", "Status from 0x%08x", id);
+                inkwell_log_info("meshcore", "Status from 0x%08" PRIx32, id);
             }
             mesh_meshcore_request_answered(meshcore, frame + 2, MESH_MESHCORE_CMD_SEND_STATUS_REQ,
                                            MESH_MESHCORE_ANSWER_STATUS);
@@ -1570,12 +1572,13 @@ static void mesh_meshcore_on_push(struct mesh_meshcore *meshcore, const uint8_t 
                 if (read) {
                     trace->state = MESH_TRACEROUTE_DONE;
                     trace->completed = mesh_meshcore_clock_now(meshcore);
-                    inkwell_log_info("meshcore", "Route to 0x%08x: %u out, %u back", target,
-                                     (unsigned)trace->route_count, (unsigned)trace->back_count);
+                    inkwell_log_info("meshcore", "Route to 0x%08" PRIx32 ": %u out, %u back",
+                                     target, (unsigned)trace->route_count,
+                                     (unsigned)trace->back_count);
                     mesh_session_model_note_trace(meshcore->model);
                 } else {
                     trace->state = MESH_TRACEROUTE_TIMEOUT;
-                    inkwell_log_warn("meshcore", "Unreadable route from 0x%08x", target);
+                    inkwell_log_warn("meshcore", "Unreadable route from 0x%08" PRIx32, target);
                 }
             }
         }
@@ -1591,7 +1594,7 @@ static void mesh_meshcore_on_push(struct mesh_meshcore *meshcore, const uint8_t 
             if (node != NULL &&
                 mesh_meshcore_decode_neighbours(frame + 6, len - 6U, &neighbours) == 0) {
                 mesh_meshcore_store_neighbours(meshcore, node, &neighbours);
-                inkwell_log_info("meshcore", "Neighbours from 0x%08x: %u of %u", id,
+                inkwell_log_info("meshcore", "Neighbours from 0x%08" PRIx32 ": %u of %u", id,
                                  (unsigned)neighbours.count, (unsigned)neighbours.total);
             }
             mesh_meshcore_request_ended(meshcore, MESH_MESHCORE_ANSWER_NEIGHBOURS);
@@ -1886,7 +1889,7 @@ static void mesh_meshcore_on_reply(struct mesh_meshcore *meshcore, const uint8_t
             meshcore->has_self = true;
             mesh_meshcore_store_self(meshcore);
             mesh_meshcore_store_settings(meshcore);
-            inkwell_log_info("meshcore", "Radio \"%s\" is 0x%08x", meshcore->self.name,
+            inkwell_log_info("meshcore", "Radio \"%s\" is 0x%08" PRIx32, meshcore->self.name,
                              meshcore->self_node);
             if (meshcore->phase == MESH_MESHCORE_HANDSHAKE) {
                 mesh_meshcore_after_self(meshcore);
@@ -2012,7 +2015,7 @@ static void mesh_meshcore_on_reply(struct mesh_meshcore *meshcore, const uint8_t
                                                MESH_MESHCORE_PUBKEY_LEN) != 0);
                 if (clash) {
                     inkwell_log_warn("meshcore",
-                                     "Contact 0x%08x shares its number with another node; "
+                                     "Contact 0x%08" PRIx32 " shares its number with another node; "
                                      "not listed until the next contact sync",
                                      id);
                 }
@@ -2020,9 +2023,9 @@ static void mesh_meshcore_on_reply(struct mesh_meshcore *meshcore, const uint8_t
             if (!clash && id != 0U) {
                 const bool favorite = (contact.flags & MESH_MESHCORE_CONTACT_FAVORITE) != 0U;
                 if (was == NULL || !was->in_nodedb) {
-                    inkwell_log_info("meshcore", "Added contact 0x%08x", id);
+                    inkwell_log_info("meshcore", "Added contact 0x%08" PRIx32, id);
                 } else if (was->is_favorite != favorite) {
-                    inkwell_log_info("meshcore", "%s contact 0x%08x",
+                    inkwell_log_info("meshcore", "%s contact 0x%08" PRIx32,
                                      favorite ? "Pinned" : "Unpinned", id);
                 }
                 /* The sender's stamp is its own clock, not when we heard it. A node still on
@@ -2045,7 +2048,7 @@ static void mesh_meshcore_on_reply(struct mesh_meshcore *meshcore, const uint8_t
             const uint32_t id =
                 mesh_meshcore_find_prefix(meshcore, request->frame + 1, MESH_MESHCORE_PUBKEY_LEN);
             if (id != 0U && mesh_session_model_drop_node(meshcore->model, id) == 0) {
-                inkwell_log_info("meshcore", "Removed contact 0x%08x", id);
+                inkwell_log_info("meshcore", "Removed contact 0x%08" PRIx32, id);
             }
             /* A slot is free. Not on CONTACT_DELETED: that is the radio overwriting its oldest,
                and the list is exactly as full as it was. */
@@ -2070,7 +2073,7 @@ static void mesh_meshcore_on_reply(struct mesh_meshcore *meshcore, const uint8_t
                 if (node != NULL && node->public_key_len == MESH_MESHCORE_PUBKEY_LEN &&
                     memcmp(node->public_key, contact->public_key, MESH_MESHCORE_PUBKEY_LEN) == 0) {
                     mesh_meshcore_note_path(node, contact);
-                    inkwell_log_info("meshcore", "Forgot the route to 0x%08x", id);
+                    inkwell_log_info("meshcore", "Forgot the route to 0x%08" PRIx32, id);
                 }
             }
         }
@@ -2150,7 +2153,7 @@ static void mesh_meshcore_on_reply(struct mesh_meshcore *meshcore, const uint8_t
     if (cmd == MESH_MESHCORE_CMD_SEND_TXT_MSG) {
         struct mesh_meshcore_pending *pending = mesh_meshcore_pending_for(meshcore, packet_id);
         if (pending != NULL && pending->deadline_ms == 0U) {
-            inkwell_log_info("meshcore", "Message %u: reply %u named no ack", packet_id,
+            inkwell_log_info("meshcore", "Message %" PRIu32 ": reply %u named no ack", packet_id,
                              (unsigned)code);
             mesh_meshcore_pending_done(meshcore, pending, MESH_MESSAGE_ACK_FAILED);
         }

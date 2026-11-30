@@ -12,6 +12,7 @@
 #include "inkwell/net/fetch.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -515,10 +516,11 @@ static void crash_write_event(struct crash_json *json, const struct mesh_crash_r
     json_str(json, signal_name);
     char value[96];
     if (report->windows_exception && report->have_fault_addr) {
-        (void)snprintf(value, sizeof value, "Windows exception 0x%08x at 0x%llx",
+        (void)snprintf(value, sizeof value, "Windows exception 0x%08" PRIx32 " at 0x%llx",
                        report->exception_code, (unsigned long long)report->fault_addr);
     } else if (report->windows_exception) {
-        (void)snprintf(value, sizeof value, "Windows exception 0x%08x", report->exception_code);
+        (void)snprintf(value, sizeof value, "Windows exception 0x%08" PRIx32,
+                       report->exception_code);
     } else if (report->have_fault_addr) {
         (void)snprintf(value, sizeof value, "Fatal signal %d at 0x%llx", report->signal,
                        (unsigned long long)report->fault_addr);
@@ -530,7 +532,7 @@ static void crash_write_event(struct crash_json *json, const struct mesh_crash_r
     if (report->windows_exception) {
         json_fmt(json,
                  ",\"mechanism\":{\"type\":\"seh\",\"handled\":false,\"synthetic\":true,"
-                 "\"meta\":{\"exception\":{\"code\":\"0x%08x\",\"name\":",
+                 "\"meta\":{\"exception\":{\"code\":\"0x%08" PRIx32 "\",\"name\":",
                  report->exception_code);
         json_str(json, signal_name);
         json_lit(json, "}}}");

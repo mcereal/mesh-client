@@ -44,6 +44,7 @@
 #include "mesh/utils/crash.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -565,16 +566,17 @@ static void on_send_text(struct mesh_app *app, const struct mesh_ui_action *acti
         /* A tapback has no bubble and nothing to wait for, so it is not watched: there is
            no delivery mark for a report to land on. */
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_REACTION_SENT));
-        inkwell_log_info("ui", "Reacted \"%s\" to packet %u in %s", action->text, action->reply_id,
-                         app->ui_store.nav.target_name);
+        inkwell_log_info("ui", "Reacted \"%s\" to packet %" PRIu32 " in %s", action->text,
+                         action->reply_id, app->ui_store.nav.target_name);
     } else if (result == 0) {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_SENT_TO,
                            app->ui_store.nav.target_name);
         if (action->reply_id != 0U) {
-            inkwell_log_info("ui", "Sent \"%s\" to %s (packet %u, replying to %u)", action->text,
-                             app->ui_store.nav.target_name, packet_id, action->reply_id);
+            inkwell_log_info(
+                "ui", "Sent \"%s\" to %s (packet %" PRIu32 ", replying to %" PRIu32 ")",
+                action->text, app->ui_store.nav.target_name, packet_id, action->reply_id);
         } else {
-            inkwell_log_info("ui", "Sent \"%s\" to %s (packet %u)", action->text,
+            inkwell_log_info("ui", "Sent \"%s\" to %s (packet %" PRIu32 ")", action->text,
                              app->ui_store.nav.target_name, packet_id);
         }
         if (packet_id != 0U) {
@@ -617,8 +619,9 @@ static void on_resend(struct mesh_app *app, const struct mesh_ui_action *action)
     if (result == 0) {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_RESENT_TO,
                            app->ui_store.nav.target_name);
-        inkwell_log_info("ui", "Resent \"%s\" to %s as packet %u (packet %u went undelivered)",
-                         action->text, app->ui_store.nav.target_name, packet_id, action->number);
+        inkwell_log_info(
+            "ui", "Resent \"%s\" to %s as packet %" PRIu32 " (packet %" PRIu32 " went undelivered)",
+            action->text, app->ui_store.nav.target_name, packet_id, action->number);
         /* Watched like any other send, so the retry's own result reaches the user. The failed
            attempt has already been reported and is no longer watched. */
         if (packet_id != 0U) {
@@ -972,12 +975,12 @@ static void on_toggle_favorite(struct mesh_app *app, const struct mesh_ui_action
            follows its OK. */
         inkcell_str_format(toast, sizeof toast,
                            favorite ? MESH_STR_TOAST_PINNING : MESH_STR_TOAST_UNPINNING, name);
-        inkwell_log_info("ui", "Asked to %s contact 0x%08x", favorite ? "pin" : "unpin",
+        inkwell_log_info("ui", "Asked to %s contact 0x%08" PRIx32, favorite ? "pin" : "unpin",
                          action->dest);
     } else if (result > 0) {
         inkcell_str_format(toast, sizeof toast,
                            favorite ? MESH_STR_TOAST_PINNED : MESH_STR_TOAST_UNPINNED, name);
-        inkwell_log_info("ui", "%s node 0x%08x from the Nodes tab",
+        inkwell_log_info("ui", "%s node 0x%08" PRIx32 " from the Nodes tab",
                          favorite ? "Pinned" : "Unpinned", action->dest);
     } else if (result == 0) {
         inkcell_str_format(
@@ -989,7 +992,7 @@ static void on_toggle_favorite(struct mesh_app *app, const struct mesh_ui_action
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_NODE_GONE));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_PIN_FAILED, result);
-        inkwell_log_warn("ui", "Favorite for 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Favorite for 0x%08" PRIx32 " failed: %d", action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, now, toast);
 }
@@ -1015,7 +1018,8 @@ static void on_request_node_info(struct mesh_app *app, const struct mesh_ui_acti
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_CANNOT_ASK));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_REQUEST_FAILED, result);
-        inkwell_log_warn("ui", "NodeInfo request for 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "NodeInfo request for 0x%08" PRIx32 " failed: %d", action->dest,
+                         result);
     }
     mesh_ui_store_set_toast(&app->ui_store, now, toast);
 }
@@ -1051,7 +1055,7 @@ static void on_request_reading(struct mesh_app *app, const struct mesh_ui_action
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_CANNOT_ASK));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_REQUEST_FAILED, result);
-        inkwell_log_warn("ui", "%s request for 0x%08x failed: %d",
+        inkwell_log_warn("ui", "%s request for 0x%08" PRIx32 " failed: %d",
                          position ? "Position" : "Telemetry", action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, now, toast);
@@ -1081,7 +1085,7 @@ static void on_login(struct mesh_app *app, const struct mesh_ui_action *action) 
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_CANNOT_ASK));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_REQUEST_FAILED, result);
-        inkwell_log_warn("ui", "Login to 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Login to 0x%08" PRIx32 " failed: %d", action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, inkwell_time_monotonic_ms(), toast);
 }
@@ -1106,7 +1110,8 @@ static void on_request_status(struct mesh_app *app, const struct mesh_ui_action 
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_CANNOT_ASK));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_REQUEST_FAILED, result);
-        inkwell_log_warn("ui", "Status request to 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Status request to 0x%08" PRIx32 " failed: %d", action->dest,
+                         result);
     }
     mesh_ui_store_set_toast(&app->ui_store, inkwell_time_monotonic_ms(), toast);
 }
@@ -1130,7 +1135,7 @@ static void on_reset_path(struct mesh_app *app, const struct mesh_ui_action *act
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_CANNOT_ASK));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_REQUEST_FAILED, result);
-        inkwell_log_warn("ui", "Route reset for 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Route reset for 0x%08" PRIx32 " failed: %d", action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, inkwell_time_monotonic_ms(), toast);
 }
@@ -1153,7 +1158,7 @@ static void on_share_nearby(struct mesh_app *app, const struct mesh_ui_action *a
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_CANNOT_ASK));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_REQUEST_FAILED, result);
-        inkwell_log_warn("ui", "Sharing 0x%08x nearby failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Sharing 0x%08" PRIx32 " nearby failed: %d", action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, inkwell_time_monotonic_ms(), toast);
 }
@@ -1179,7 +1184,8 @@ static void on_request_neighbors(struct mesh_app *app, const struct mesh_ui_acti
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_CANNOT_ASK));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_REQUEST_FAILED, result);
-        inkwell_log_warn("ui", "Neighbours request to 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Neighbours request to 0x%08" PRIx32 " failed: %d", action->dest,
+                         result);
     }
     mesh_ui_store_set_toast(&app->ui_store, inkwell_time_monotonic_ms(), toast);
 }
@@ -1196,7 +1202,7 @@ static void on_toggle_ignore(struct mesh_app *app, const struct mesh_ui_action *
         /* Said as what it does to the traffic, not as a preference that was recorded. */
         inkcell_str_format(toast, sizeof toast,
                            ignored ? MESH_STR_TOAST_IGNORING : MESH_STR_TOAST_UNIGNORING, name);
-        inkwell_log_info("ui", "%s node 0x%08x from the Nodes tab",
+        inkwell_log_info("ui", "%s node 0x%08" PRIx32 " from the Nodes tab",
                          ignored ? "Ignoring" : "Unignoring", action->dest);
     } else if (result == 0) {
         inkcell_str_format(
@@ -1210,7 +1216,7 @@ static void on_toggle_ignore(struct mesh_app *app, const struct mesh_ui_action *
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_CANNOT_IGNORE));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_IGNORE_FAILED, result);
-        inkwell_log_warn("ui", "Ignore for 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Ignore for 0x%08" PRIx32 " failed: %d", action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, now, toast);
 }
@@ -1240,7 +1246,7 @@ static void on_toggle_mute(struct mesh_app *app, const struct mesh_ui_action *ac
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_NODE_GONE));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_MUTE_FAILED, result);
-        inkwell_log_warn("ui", "Mute for 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Mute for 0x%08" PRIx32 " failed: %d", action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, now, toast);
 }
@@ -1258,12 +1264,12 @@ static void on_remove_node(struct mesh_app *app, const struct mesh_ui_action *ac
         /* Asked, not done: the node leaves the list when the radio says OK, and stays if it
            refuses. */
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_REMOVING_CONTACT, name);
-        inkwell_log_info("ui", "Asked the radio to remove contact 0x%08x", action->dest);
+        inkwell_log_info("ui", "Asked the radio to remove contact 0x%08" PRIx32, action->dest);
     } else if (result > 0) {
         /* Says how it comes back, because the row that would have undone it has gone with
            the node. */
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_REMOVED_NODE, name);
-        inkwell_log_info("ui", "Removed node 0x%08x from the Nodes tab", action->dest);
+        inkwell_log_info("ui", "Removed node 0x%08" PRIx32 " from the Nodes tab", action->dest);
     } else if (result == -ENOTCONN) {
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_NOT_CONNECTED));
     } else if (result == -ENOENT) {
@@ -1272,7 +1278,7 @@ static void on_remove_node(struct mesh_app *app, const struct mesh_ui_action *ac
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_REMOVE_SELF));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_REMOVE_FAILED, result);
-        inkwell_log_warn("ui", "Remove of 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Remove of 0x%08" PRIx32 " failed: %d", action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, now, toast);
 }
@@ -1320,7 +1326,8 @@ static void on_delete_message(struct mesh_app *app, const struct mesh_ui_action 
     const int archived =
         mesh_ui_archive_forget_message(&app->ui_archive, kind, node, channel, packet_id);
     if (archived < 0) {
-        inkwell_log_warn("ui", "Could not remove message %u from the stored transcript: %d",
+        inkwell_log_warn("ui",
+                         "Could not remove message %" PRIu32 " from the stored transcript: %d",
                          packet_id, archived);
     }
     const uint32_t removed =
@@ -1334,7 +1341,7 @@ static void on_delete_message(struct mesh_app *app, const struct mesh_ui_action 
 
     if (removed > 0U || archived > 0) {
         inkwell_str_copy(toast, sizeof toast, inkcell_str(MESH_STR_TOAST_MESSAGE_DELETED));
-        inkwell_log_info("ui", "Deleted message %u", packet_id);
+        inkwell_log_info("ui", "Deleted message %" PRIu32, packet_id);
     } else {
         inkwell_str_copy(toast, sizeof toast, inkcell_str(MESH_STR_TOAST_MESSAGE_NOT_FOUND));
     }
@@ -1465,7 +1472,7 @@ static void on_traceroute(struct mesh_app *app, const struct mesh_ui_action *act
     }
     if (result == 0) {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_TRACING, name);
-        inkwell_log_info("ui", "Traceroute to 0x%08x from the Nodes tab", action->dest);
+        inkwell_log_info("ui", "Traceroute to 0x%08" PRIx32 " from the Nodes tab", action->dest);
     } else if (result == -ENOTCONN) {
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_NOT_CONNECTED));
     } else if (result == -ENOENT) {
@@ -1479,7 +1486,7 @@ static void on_traceroute(struct mesh_app *app, const struct mesh_ui_action *act
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_CANNOT_TRACE));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_TRACE_FAILED, result);
-        inkwell_log_warn("ui", "Traceroute to 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Traceroute to 0x%08" PRIx32 " failed: %d", action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, now, toast);
 }
@@ -1553,7 +1560,7 @@ static void on_share_waypoint(struct mesh_app *app, const struct mesh_ui_action 
     const int result = mesh_session_send_waypoint(&app->session, &waypoint, channel, &id);
     if (result == 0) {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_WAYPOINT_SHARED, waypoint.name);
-        inkwell_log_info("ui", "Shared waypoint %u on channel %u", id, (unsigned)channel);
+        inkwell_log_info("ui", "Shared waypoint %" PRIu32 " on channel %u", id, (unsigned)channel);
     } else if (result == -ENOTCONN) {
         /* The session kept the place regardless - see mesh_session_send_waypoint(). What
            did not happen is the mesh hearing about it, and that is what the toast says. */
@@ -1794,7 +1801,8 @@ static void on_add_contact(struct mesh_app *app, const struct mesh_ui_action *ac
            request. Claiming the row early would promise an encrypted direct message that
            may still have nothing to encrypt with. */
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_CONTACT_SENT, name);
-        inkwell_log_info("ui", "Added node 0x%08x to the NodeDB from the Nodes tab", action->dest);
+        inkwell_log_info("ui", "Added node 0x%08" PRIx32 " to the NodeDB from the Nodes tab",
+                         action->dest);
     } else if (result == -ENOTCONN) {
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_NOT_CONNECTED));
     } else if (result == -ENOENT) {
@@ -1807,7 +1815,7 @@ static void on_add_contact(struct mesh_app *app, const struct mesh_ui_action *ac
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_CONTACT_NO_KEY, name);
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_CONTACT_FAILED, result);
-        inkwell_log_warn("ui", "Add contact for 0x%08x failed: %d", action->dest, result);
+        inkwell_log_warn("ui", "Add contact for 0x%08" PRIx32 " failed: %d", action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, now, toast);
 }
@@ -1838,8 +1846,8 @@ static void on_verify_key(struct mesh_app *app, const struct mesh_ui_action *act
         snprintf(toast, sizeof toast, "%s", inkcell_str(MESH_STR_TOAST_VERIFY_BUSY));
     } else {
         inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_VERIFY_FAILED, result);
-        inkwell_log_warn("ui", "Key verification with 0x%08x failed to start: %d", action->dest,
-                         result);
+        inkwell_log_warn("ui", "Key verification with 0x%08" PRIx32 " failed to start: %d",
+                         action->dest, result);
     }
     mesh_ui_store_set_toast(&app->ui_store, now, toast);
 }
