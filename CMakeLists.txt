@@ -2,6 +2,14 @@
 # version 3 lands. Deliberately not raised to match: presets are a command-line feature, and
 # nothing here is written against a policy newer than this. A too-old cmake is turned away by
 # the presets file itself, which says so by name.
+# A third way: as an ESP-IDF component, when ESP-IDF's build includes this file. That build owns
+# the project, the toolchain and the flags, so nothing below applies; cmake/esp-idf.cmake says
+# what the component holds.
+if(ESP_PLATFORM)
+    include(${CMAKE_CURRENT_LIST_DIR}/cmake/esp-idf.cmake)
+    return()
+endif()
+
 cmake_minimum_required(VERSION 3.18)
 project(meshclient VERSION 2.78.1 LANGUAGES C)
 

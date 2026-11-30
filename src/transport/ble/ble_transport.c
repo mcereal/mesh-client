@@ -1,4 +1,6 @@
+#ifndef _GNU_SOURCE /* a build that defines it already (ESP-IDF does) keeps its own */
 #define _GNU_SOURCE
+#endif
 #define _POSIX_C_SOURCE 200809L
 
 #include "inkwell/base/array.h"
@@ -1445,7 +1447,7 @@ static void mesh_ble_notification_handler(const uint8_t *data, size_t len, void 
     for (size_t i = 0; i < len && i < 4U; ++i) {
         from_num |= (uint32_t)data[i] << (8U * i);
     }
-    inkwell_log_trace("ble", "FromNum notification (%u)", from_num);
+    inkwell_log_trace("ble", "FromNum notification (%" PRIu32 ")", from_num);
     if (state->central.read_state != 0) {
         state->drain_again = true;
     }
