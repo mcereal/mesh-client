@@ -10,8 +10,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-static int (*const volatile init)(struct mesh_app *, const struct mesh_app_config *) =
-    mesh_app_init;
+static int (*const volatile init)(struct mesh_app *,
+                                  const struct mesh_app_config *) = mesh_app_init;
 
 void app_main(void) {
     for (;;) {
