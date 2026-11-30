@@ -1,4 +1,6 @@
+#ifndef _GNU_SOURCE /* a build that defines it already (ESP-IDF does) keeps its own */
 #define _GNU_SOURCE
+#endif
 #define _POSIX_C_SOURCE 200809L
 
 #include "inkwell/base/log.h"
@@ -695,13 +697,25 @@ struct mesh_handshake_status mesh_tcp_transport_handshake_status(struct mesh_tra
 }
 
 struct mesh_transport *mesh_tcp_transport(void) {
-    /* A zeroed stream would treat fd 0 (stdin) as open before start(). */
-    static struct mesh_tcp_transport_state state = {
-        .connector = {.socket = INKWELL_SOCKET_INVALID,
-                      .registration_token = -1,
-                      .resolve = {.child = -1, .child_fd = -1}},
-        .link = {.stream = {.fd = -1, .socket = INKWELL_SOCKET_INVALID, .registration_token = -1}},
-    };
+    /*
+     * Zeroed, and its descriptors marked closed on first use rather than by an initializer: a
+     * zeroed stream would treat fd 0 (stdin) as open before start(), but an initializer with
+     * anything in it puts the whole state - a Meshtastic session, a few hundred kilobytes - in
+     * .data, which the image carries and a microcontroller must hold in internal RAM. Zeroed, it
+     * is .bss, which a firmware can place in PSRAM.
+     */
+    static struct mesh_tcp_transport_state state;
+    static bool state_ready;
+    if (!state_ready) {
+        state.connector.socket = INKWELL_SOCKET_INVALID;
+        state.connector.registration_token = -1;
+        state.connector.resolve.child = -1;
+        state.connector.resolve.child_fd = -1;
+        state.link.stream.fd = -1;
+        state.link.stream.socket = INKWELL_SOCKET_INVALID;
+        state.link.stream.registration_token = -1;
+        state_ready = true;
+    }
     static struct mesh_transport transport = {
         .name = "tcp",
         .state = &state,
