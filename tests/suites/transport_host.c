@@ -168,6 +168,9 @@ static bool host_fixture_open(struct host_fixture *f) {
 
 static void host_fixture_close(struct host_fixture *f) {
     f->transport->ops->stop(f->transport);
+    /* Unbound as well: the transport is the program's one, and the fake is on this case's stack,
+       so the next case's set_protocol() would detach it after it is gone. */
+    f->transport->ops->set_protocol(f->transport, NULL);
     inkwell_loop_shutdown(&f->loop);
     (void)close(f->radio.pipe[0]);
     (void)close(f->radio.pipe[1]);
