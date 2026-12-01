@@ -85,6 +85,18 @@ Copy-Item -LiteralPath $exe -Destination (Join-Path $stageDir 'meshclient.exe')
 $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
 $queue = New-Object 'System.Collections.Generic.Queue[string]'
 $queue.Enqueue($exe)
+# A DLL loaded by name at run time is in no import table, so the walk cannot find it. MSYS2's SDL2
+# is sdl2-compat now, a shim that loads SDL3.dll when it starts and, when that is missing, puts
+# up a message box - which on a runner nobody can dismiss, so the --version check below waits
+# for it until the job times out. Shipped, with whatever it imports, whenever ucrt64 has it.
+foreach ($loaded in @('SDL3.dll')) {
+    $candidate = Join-Path $ucrtBin $loaded
+    if ((Test-Path -LiteralPath $candidate) -and $seen.Add($loaded)) {
+        Copy-Item -LiteralPath $candidate -Destination $stageDir
+        $queue.Enqueue($candidate)
+        Write-Host "Bundling $loaded (loaded at run time)"
+    }
+}
 while ($queue.Count -gt 0) {
     $file = $queue.Dequeue()
     $imports = & $objdump -p $file | Select-String -Pattern 'DLL Name:\s*(\S+)' |
@@ -114,9 +126,24 @@ $licenses = Join-Path $stageDir 'licenses'
 New-Item -ItemType Directory -Path $licenses | Out-Null
 Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination (Join-Path $licenses 'LICENSE-MeshClient.txt')
 Copy-Item -Path (Join-Path $repoRoot 'licenses\*.txt') -Destination $licenses
-$sdlLicense = Join-Path $msysRoot 'ucrt64\share\licenses\SDL2\LICENSE.txt'
-if (Test-Path -LiteralPath $sdlLicense) {
-    Copy-Item -LiteralPath $sdlLicense -Destination (Join-Path $licenses 'Zlib-SDL2.txt')
+# SDL2's under either package name (sdl2-compat is the one MSYS2 ships now), and SDL3's when the
+# compat layer brought it along.
+$sdlLicenses = @(
+    @{ Dll = 'SDL2.dll'; Name = 'Zlib-SDL2.txt'; Dirs = @('SDL2', 'sdl2-compat') },
+    @{ Dll = 'SDL3.dll'; Name = 'Zlib-SDL3.txt'; Dirs = @('SDL3', 'sdl3') }
+)
+foreach ($entry in $sdlLicenses) {
+    if (-not (Test-Path -LiteralPath (Join-Path $stageDir $entry.Dll))) {
+        continue
+    }
+    foreach ($dir in $entry.Dirs) {
+        $found = Get-ChildItem -Path (Join-Path $msysRoot "ucrt64\share\licenses\$dir") `
+            -Filter 'LICENSE*' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($found) {
+            Copy-Item -LiteralPath $found.FullName -Destination (Join-Path $licenses $entry.Name)
+            break
+        }
+    }
 }
 $pthreadLicense = Join-Path $msysRoot 'ucrt64\share\licenses\libwinpthread\COPYING'
 if ((Test-Path -LiteralPath (Join-Path $stageDir 'libwinpthread-1.dll')) -and
@@ -129,9 +156,18 @@ if ((Test-Path -LiteralPath (Join-Path $stageDir 'libwinpthread-1.dll')) -and
 $savedPath = $env:Path
 $env:Path = ($env:Path -split ';' | Where-Object { $_ -and ($_ -notlike "$msysRoot*") }) -join ';'
 try {
-    $reported = & (Join-Path $stageDir 'meshclient.exe') --version 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        throw "The staged meshclient.exe did not start (exit $LASTEXITCODE)."
+    # Bounded: a DLL that fails to load can stop the process in a dialog rather than exit it.
+    $out = Join-Path $env:TEMP 'meshclient-version.out'
+    $err = Join-Path $env:TEMP 'meshclient-version.err'
+    $run = Start-Process -FilePath (Join-Path $stageDir 'meshclient.exe') -ArgumentList '--version' `
+        -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    if (-not $run.WaitForExit(60000)) {
+        Stop-Process -Id $run.Id -Force
+        throw 'The staged meshclient.exe did not exit within 60 s: a DLL it loads is missing.'
+    }
+    $reported = ((Get-Content -LiteralPath $out, $err -Raw) -join '').Trim()
+    if ($run.ExitCode -ne 0) {
+        throw "The staged meshclient.exe did not start (exit $($run.ExitCode))."
     }
 } finally {
     $env:Path = $savedPath
