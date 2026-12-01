@@ -166,16 +166,15 @@ void fb_render_waypoints(struct inkcell_draw_state *state, const struct mesh_ui_
         return;
     }
 
-    struct mesh_ui_store view;
-    mesh_ui_store_view(snapshot, &view);
-    const uint32_t count = mesh_ui_waypoint_count(&view);
+    const struct mesh_ui_store *view = mesh_ui_store_view_of(snapshot);
+    const uint32_t count = mesh_ui_waypoint_count(view);
     const uint32_t places = count > 0U ? count - 1U : 0U;
 
     char title[96];
     /* The book evicts the oldest place to make room for a newer one, and what it evicted is
        not on the list - which is what a heading's number is for. */
     mesh_ui_chrome_list_title(title, sizeof title, inkcell_str(MESH_STR_TAB_WAYPOINTS), places,
-                              places, view.waypoints.dropped);
+                              places, view->waypoints.dropped);
     fb_draw_app_bar(state, layout, &(const struct inkcell_fb_app_bar){.title = title});
 
     /*
@@ -194,7 +193,7 @@ void fb_render_waypoints(struct inkcell_draw_state *state, const struct mesh_ui_
     uint32_t i;
     while (inkcell_fb_list_next(&list, &i)) {
         struct mesh_ui_waypoint_row waypoint;
-        if (!mesh_ui_waypoint_row(&view, i, &waypoint)) {
+        if (!mesh_ui_waypoint_row(view, i, &waypoint)) {
             break;
         }
         const bool is_new = (waypoint.type == MESH_UI_WAYPOINT_ROW_NEW);

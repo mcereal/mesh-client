@@ -104,11 +104,10 @@ static void actions_messages(const struct mesh_ui_nav *nav, const struct mesh_ui
          */
         {
             struct mesh_ui_conversation conversation;
-            struct mesh_ui_store view;
-            mesh_ui_store_view(snapshot, &view);
+            const struct mesh_ui_store *view = mesh_ui_store_view_of(snapshot);
             const bool have = mesh_ui_nav_conversation_at(
-                &view, nav->cursor[MESH_UI_SCREEN_MESSAGES], &conversation);
-            if (have && mesh_ui_nav_conversation_wants_link(&view, &conversation)) {
+                view, nav->cursor[MESH_UI_SCREEN_MESSAGES], &conversation);
+            if (have && mesh_ui_nav_conversation_wants_link(view, &conversation)) {
                 command_add(bar, MESH_UI_COMMAND_CONNECT, MESH_STR_ACTION_CONNECT,
                             INKCELL_BUTTON_A);
             } else {
@@ -223,11 +222,8 @@ static void actions_map(const struct mesh_ui_nav *nav, const struct mesh_ui_snap
                         struct mesh_ui_command_set *bar) {
     const bool back = nav->map_from_node;
     /* With nothing to draw, nothing to aim at: the map takes only B and the triggers. */
-    struct mesh_ui_store view;
-    if (snapshot != NULL) {
-        mesh_ui_store_view(snapshot, &view);
-    }
-    if (snapshot != NULL && !mesh_ui_map_has_markers(&view)) {
+    const struct mesh_ui_store *view = snapshot != NULL ? mesh_ui_store_view_of(snapshot) : NULL;
+    if (snapshot != NULL && !mesh_ui_map_has_markers(view)) {
         if (back) {
             command_add(bar, MESH_UI_COMMAND_BACK, MESH_STR_ACTION_BACK, INKCELL_BUTTON_B);
         }
@@ -999,9 +995,8 @@ static void commands_for_route(const struct mesh_ui_snapshot *snapshot,
         /* Moving needs somewhere to move to. Before the radio has been heard the picker is one
            row - the primary channel - and a jump of ten and a d-pad over one row are keycaps
            that do nothing. */
-        struct mesh_ui_store view;
-        mesh_ui_store_view(snapshot, &view);
-        const uint32_t rows = mesh_ui_nav_picker_count(&view);
+        const struct mesh_ui_store *view = mesh_ui_store_view_of(snapshot);
+        const uint32_t rows = mesh_ui_nav_picker_count(view);
         if (rows > 0U) {
             command_add(out, MESH_UI_COMMAND_CHOOSE, MESH_STR_ACTION_CHOOSE, INKCELL_BUTTON_A);
         }

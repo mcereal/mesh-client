@@ -89,7 +89,10 @@ struct mesh_tcp_transport_stats mesh_tcp_transport_stats(struct mesh_transport *
 
 /* The session this link feeds. NULL only when the transport is unusable. */
 struct mesh_session *mesh_tcp_transport_session(struct mesh_transport *transport);
-struct mesh_handshake_status mesh_tcp_transport_handshake_status(struct mesh_transport *transport);
+/* The session's handshake, its counts clamped to the session's tables, into `out` - which a
+   caller provides because the record is ~180 KB, too large to hand back on a handheld's stack. */
+void mesh_tcp_transport_handshake_status(struct mesh_transport *transport,
+                                         struct mesh_handshake_status *out);
 
 /* Reads whatever the socket has ready and folds complete frames into the session. Called from
    the event loop; exposed so tests can drive it against a loopback listener. Returns the number

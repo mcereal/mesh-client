@@ -501,7 +501,8 @@ void mesh_ui_store_set_handshake(struct mesh_ui_store *store,
     }
 
     bool next_valid = (handshake != NULL);
-    struct mesh_ui_handshake_state next_state;
+    /* Static: the record is too large for a handheld's stack, and the store is the one loop's. */
+    static struct mesh_ui_handshake_state next_state;
     memset(&next_state, 0, sizeof(next_state));
     if (next_valid) {
         next_state = *handshake;
@@ -586,7 +587,8 @@ void mesh_ui_store_set_settings(struct mesh_ui_store *store,
         return;
     }
 
-    struct mesh_ui_settings next;
+    /* Static: the record is too large for a handheld's stack, and the store is the one loop's. */
+    static struct mesh_ui_settings next;
     memset(&next, 0, sizeof next);
     if (settings != NULL) {
         next = *settings;
@@ -1077,7 +1079,8 @@ void mesh_ui_store_set_thread(struct mesh_ui_store *store, const struct mesh_ui_
     if (store == NULL) {
         return;
     }
-    struct mesh_ui_thread next;
+    /* Static: the record is too large for a handheld's stack, and the store is the one loop's. */
+    static struct mesh_ui_thread next;
     memset(&next, 0, sizeof next);
     if (thread != NULL) {
         next = *thread;
@@ -1284,6 +1287,13 @@ void mesh_ui_store_view(const struct mesh_ui_snapshot *snapshot, struct mesh_ui_
     view->settings = snapshot->settings;
     view->event_wake.fd = -1;
     view->event_wake.write_fd = -1;
+}
+
+const struct mesh_ui_store *mesh_ui_store_view_of(const struct mesh_ui_snapshot *snapshot) {
+    /* Zeroed, so .bss - where an ESP-IDF build can put it in PSRAM. */
+    static struct mesh_ui_store view;
+    mesh_ui_store_view(snapshot, &view);
+    return &view;
 }
 
 uint32_t mesh_ui_store_conversation_read_mark(const struct mesh_ui_store *store, uint8_t kind,

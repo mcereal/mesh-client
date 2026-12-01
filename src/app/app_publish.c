@@ -793,7 +793,8 @@ static void mesh_app_publish_thread(struct mesh_app *app, bool messages_changed)
        has and the app would then hold a third copy of it beside the store's and the snapshot's.
        The client is single-threaded with the main thread's stack under it, which is the same
        reason store_file.c reads a cache into one. */
-    struct mesh_ui_thread window;
+    /* Static, as every record publishing builds: too large for a handheld's stack. */
+    static struct mesh_ui_thread window;
     if (same) {
         window = app->ui_store.thread;
     } else {
@@ -886,7 +887,8 @@ static void mesh_app_publish_messages(struct mesh_app *app,
         return;
     }
 
-    struct mesh_ui_message_list live;
+    /* Static, as every record publishing builds: too large for a handheld's stack. */
+    static struct mesh_ui_message_list live;
     memset(&live, 0, sizeof(live));
     live.dropped = log->dropped;
 
@@ -934,7 +936,7 @@ static void mesh_app_publish_messages(struct mesh_app *app,
      */
     (void)mesh_ui_archive_append(&app->ui_archive, &live);
 
-    struct mesh_ui_message_list list;
+    static struct mesh_ui_message_list list;
     mesh_ui_message_list_merge(&app->ui_messages_cached, &live, &list);
 
     mesh_ui_update_flags prev_flags = app->ui_store.pending_flags;
@@ -3112,7 +3114,8 @@ void mesh_app_publish_ui_state(struct mesh_app *app) {
                                   (status->node_count > 0U);
 
     if (roster_changed && handshake_active) {
-        struct mesh_ui_handshake_state ui_handshake;
+        /* Static: ~200 KB, too large for a handheld's stack; publishing is the one loop's. */
+        static struct mesh_ui_handshake_state ui_handshake;
         memset(&ui_handshake, 0, sizeof(ui_handshake));
         ui_handshake.request_in_flight = status->request_in_flight;
         ui_handshake.request_id = status->request_id;
@@ -3350,7 +3353,8 @@ void mesh_app_publish_ui_state(struct mesh_app *app) {
     }
 
     const struct mesh_radio_settings *radio_settings = mesh_session_settings(&app->session);
-    struct mesh_ui_settings ui_settings;
+    /* Static for the handshake's reason above. */
+    static struct mesh_ui_settings ui_settings;
     if (cache == NULL || !cache->valid ||
         memcmp(&cache->settings, radio_settings, sizeof *radio_settings) != 0) {
         mesh_app_flatten_settings(radio_settings, &ui_settings);

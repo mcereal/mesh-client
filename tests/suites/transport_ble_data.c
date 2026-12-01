@@ -341,7 +341,8 @@ MESH_TEST_CASE(ble_transport_channel_decode, unit) {
         inkwell_loop_run(&rig.loop, 10);
     }
 
-    struct mesh_handshake_status status = mesh_ble_transport_handshake_status(ble);
+    struct mesh_handshake_status status;
+    mesh_ble_transport_handshake_status(ble, &status);
     if (status.channel_count != 2U) {
         failure = "channel_count should cover slots 0 and 1";
         goto cleanup;
@@ -424,7 +425,8 @@ MESH_TEST_CASE(ble_transport_packet_touches_node, unit) {
         inkwell_loop_run(&rig.loop, 10);
     }
 
-    struct mesh_handshake_status status = mesh_ble_transport_handshake_status(ble);
+    struct mesh_handshake_status status;
+    mesh_ble_transport_handshake_status(ble, &status);
     if (status.node_count != 2U) {
         failure = "expected the synced node plus the one heard without NodeInfo";
         goto cleanup;
@@ -525,7 +527,8 @@ MESH_TEST_CASE(ble_transport_admin_probe, unit) {
     }
 
     /* Complete the handshake; the probe should go out on the next tick. */
-    struct mesh_handshake_status status = mesh_ble_transport_handshake_status(ble);
+    struct mesh_handshake_status status;
+    mesh_ble_transport_handshake_status(ble, &status);
     if (!status.request_in_flight || status.request_id == 0U) {
         failure = "want_config should be in flight";
         goto cleanup;

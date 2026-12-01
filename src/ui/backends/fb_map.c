@@ -945,10 +945,9 @@ static bool fb_map_draw_basemap(struct inkcell_draw_state *state,
 
 void fb_render_map(struct inkcell_draw_state *state, const struct mesh_ui_snapshot *snapshot,
                    struct inkcell_fb_layout *layout) {
-    struct mesh_ui_store view_store;
-    mesh_ui_store_view(snapshot, &view_store);
+    const struct mesh_ui_store *view_store = mesh_ui_store_view_of(snapshot);
     struct mesh_ui_map_view view;
-    mesh_ui_map_build(&view_store, &view);
+    mesh_ui_map_build(view_store, &view);
 
     /* Nothing to place: the heading and a sentence, never an empty grid - a grid with no
        markers on it reads as a map panned into the ocean (mesh_ui_nav_map_clamp()). A view the

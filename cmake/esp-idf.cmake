@@ -67,3 +67,9 @@ target_include_directories(${COMPONENT_LIB} PUBLIC ${generated})
 # The host's warnings, but as gnu17 without -Wpedantic: ESP-IDF's own headers use asm and
 # #include_next. The host builds hold the code to strict C17.
 target_compile_options(${COMPONENT_LIB} PRIVATE -std=gnu17 -Wall -Wextra)
+# No function may take more than 24 KB of stack. A desktop's main thread has megabytes and hid
+# records of hundreds of kilobytes on it; a FreeRTOS task has what its creator gave it, and the
+# overflow is a crash in whatever ran next. A record that size is static or the caller's, never a
+# local - see mesh_ui_store_view_of().
+target_compile_options(${COMPONENT_LIB} PRIVATE -Wframe-larger-than=24576
+                                                -Werror=frame-larger-than=24576)

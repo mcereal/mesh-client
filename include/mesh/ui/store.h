@@ -478,6 +478,15 @@ bool mesh_ui_store_set_conversation_mute(struct mesh_ui_store *store, uint8_t ki
 void mesh_ui_store_view(const struct mesh_ui_snapshot *snapshot, struct mesh_ui_store *view);
 
 /*
+ * The same view, built into the one this program keeps rather than one the caller declares: a
+ * store is hundreds of kilobytes, which a desktop's stack hides and a handheld's does not. Valid
+ * until the next call. A call made while an earlier view is still in use - a renderer asking for
+ * the command bar - is safe only because both are asked of the snapshot being drawn, so the
+ * second rebuilds the bytes the first is reading as they were; two snapshots in turn are not.
+ */
+const struct mesh_ui_store *mesh_ui_store_view_of(const struct mesh_ui_snapshot *snapshot);
+
+/*
  * The radio this snapshot is attached to, or NULL.
  *
  * Four places ask it - the action bar, the bottom bar's status line, the Status tab's Link card
