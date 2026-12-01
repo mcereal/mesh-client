@@ -7528,7 +7528,12 @@ static int app_host_ui_init(void **state, void *userdata) {
 
 static void app_host_ui_shutdown(void *state, void *userdata) {
     (void)state;
-    (void)userdata;
+    /* No draw state here to install the frame on and close, so the app is closed as host.h asks
+       of a backend that never installed it. */
+    const struct mesh_app_host_ui *host = userdata;
+    if (host != NULL && host->app != NULL && host->app->close != NULL) {
+        host->app->close(NULL, host->app->ctx);
+    }
 }
 
 static void app_host_ui_present(void *state, const void *snapshot, void *userdata) {

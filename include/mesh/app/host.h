@@ -22,7 +22,9 @@ extern "C" {
 #endif
 
 struct mesh_app_host_ui {
-    /* What draws the frame: install it with inkcell_fb_set_app() on the backend's draw state. */
+    /* What draws the frame: install it with inkcell_fb_set_app() on the backend's draw state. The
+       backend owns what it points at from then on, and closing that draw state frees it; a
+       backend that never installs it calls app->close(NULL, app->ctx) at shutdown instead. */
     const struct inkcell_fb_app *app;
     /* The client's loop: the one thread the backend's input sources - an interrupt's eventfd, a
        keyboard's poll timer - are registered on, so a key reaches on_key() on the client's own. */
