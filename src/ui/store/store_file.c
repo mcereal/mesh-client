@@ -43,6 +43,7 @@
 #include "mesh/ui/store_keys.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -63,30 +64,34 @@ static int mesh_ui_store_save_handshake(FILE *file,
         return 0;
     }
 
-    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_REQUEST, "%u,%u",
+    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_REQUEST, "%u,%" PRIu32,
                         handshake->request_in_flight ? 1U : 0U, handshake->request_id);
-    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_CONFIG, "%u,%u,%u",
+    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_CONFIG, "%u,%" PRIu32 ",%u",
                         handshake->config_complete ? 1U : 0U, handshake->config_complete_id,
                         handshake->has_config ? 1U : 0U);
-    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_MYNODE, "%u,%u,%u,%u",
-                        handshake->has_my_info ? 1U : 0U, handshake->my_info.node_num,
-                        handshake->my_info.nodedb_entries, handshake->my_info.reboot_count);
-    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_ROSTER, "%u", handshake->roster_owner);
+    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_MYNODE,
+                        "%u,%" PRIu32 ",%" PRIu32 ",%" PRIu32, handshake->has_my_info ? 1U : 0U,
+                        handshake->my_info.node_num, handshake->my_info.nodedb_entries,
+                        handshake->my_info.reboot_count);
+    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_ROSTER, "%" PRIu32,
+                        handshake->roster_owner);
     mesh_ui_store_write_text(file, MESH_UI_STORE_KEY_HANDSHAKE_CHANNEL, handshake->primary_channel);
     mesh_ui_store_write_text(file, MESH_UI_STORE_KEY_HANDSHAKE_MY_SHORT, handshake->my_short_name);
     mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_CACHED, "%u",
                         handshake->cached ? 1U : 0U);
-    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_CHANNELS, "%u", handshake->channel_count);
+    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_CHANNELS, "%" PRIu32,
+                        handshake->channel_count);
     for (uint32_t i = 0; i < handshake->channel_count && i < MESH_UI_MAX_CHANNELS; ++i) {
         const struct mesh_ui_channel *channel = &handshake->channels[i];
         mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_CHANNEL, i, "%u,%u",
                                 (unsigned)channel->index, (unsigned)channel->role);
         mesh_ui_store_write_row_text(file, MESH_UI_STORE_KEY_CHANNEL_NAME, i, channel->name);
     }
-    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_NODES, "%u", handshake->node_count);
+    mesh_ui_store_write(file, MESH_UI_STORE_KEY_HANDSHAKE_NODES, "%" PRIu32, handshake->node_count);
     for (uint32_t i = 0; i < handshake->node_count && i < MESH_UI_MAX_HANDSHAKE_NODES; ++i) {
         const struct mesh_ui_node_summary *node = &handshake->nodes[i];
-        mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_NODE, i, "%u,%u,%u,%f,%u,%u", node->node_id,
+        mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_NODE, i,
+                                "%" PRIu32 ",%" PRIu32 ",%u,%f,%u,%u", node->node_id,
                                 node->last_heard, node->has_hops_away ? 1U : 0U, (double)node->snr,
                                 node->via_mqtt ? 1U : 0U, node->hops_away);
         mesh_ui_store_write_row_text(file, MESH_UI_STORE_KEY_NODE_LONG, i, node->long_name);
@@ -96,8 +101,9 @@ static int mesh_ui_store_save_handshake(FILE *file,
            onto node[] so an older build reading a newer cache skips what it does not know and
            a newer build reading an older one simply finds nothing to fill in. */
         mesh_ui_store_write_row_text(file, MESH_UI_STORE_KEY_NODE_USER, i, node->user_id);
-        mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_NODE_IDENT, i, "%u,%u,%u,%u,%u,%u,%u",
-                                node->hw_model, node->role, node->is_licensed ? 1U : 0U,
+        mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_NODE_IDENT, i,
+                                "%" PRIu32 ",%" PRIu32 ",%u,%u,%u,%u,%u", node->hw_model,
+                                node->role, node->is_licensed ? 1U : 0U,
                                 node->is_unmessagable ? 1U : 0U, node->is_favorite ? 1U : 0U,
                                 node->is_ignored ? 1U : 0U, (unsigned)node->channel);
         /* What the roster knows that the radio did not tell us this run: whether the name is
@@ -125,28 +131,31 @@ static int mesh_ui_store_save_handshake(FILE *file,
         if (node->position.valid) {
             /* `received` is appended last so a cache written by an older build still loads:
                the reader takes seven fields or eight, and a line with seven leaves it 0. */
-            mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_NODE_POS, i, "%d,%d,%u,%d,%u,%u,%u,%u",
-                                    node->position.latitude_i, node->position.longitude_i,
-                                    node->position.has_altitude ? 1U : 0U, node->position.altitude,
-                                    node->position.time, (unsigned)node->position.sats_in_view,
-                                    (unsigned)node->position.precision_bits,
-                                    node->position.received);
+            mesh_ui_store_write_row(
+                file, MESH_UI_STORE_KEY_NODE_POS, i,
+                "%" PRId32 ",%" PRId32 ",%u,%" PRId32 ",%" PRIu32 ",%u,%u,%" PRIu32,
+                node->position.latitude_i, node->position.longitude_i,
+                node->position.has_altitude ? 1U : 0U, node->position.altitude, node->position.time,
+                (unsigned)node->position.sats_in_view, (unsigned)node->position.precision_bits,
+                node->position.received);
         }
         if (node->metrics.valid) {
             mesh_ui_store_write_row(
-                file, MESH_UI_STORE_KEY_NODE_METRICS, i, "%u,%u,%u,%u,%f,%u,%f,%u,%f,%u,%u",
-                node->metrics.time, node->metrics.has_battery ? 1U : 0U,
-                (unsigned)node->metrics.battery_level, node->metrics.has_voltage ? 1U : 0U,
-                (double)node->metrics.voltage, node->metrics.has_channel_utilization ? 1U : 0U,
+                file, MESH_UI_STORE_KEY_NODE_METRICS, i,
+                "%" PRIu32 ",%u,%u,%u,%f,%u,%f,%u,%f,%u,%" PRIu32, node->metrics.time,
+                node->metrics.has_battery ? 1U : 0U, (unsigned)node->metrics.battery_level,
+                node->metrics.has_voltage ? 1U : 0U, (double)node->metrics.voltage,
+                node->metrics.has_channel_utilization ? 1U : 0U,
                 (double)node->metrics.channel_utilization, node->metrics.has_air_util_tx ? 1U : 0U,
                 (double)node->metrics.air_util_tx, node->metrics.has_uptime ? 1U : 0U,
                 node->metrics.uptime_seconds);
         }
         if (node->environment.valid) {
             mesh_ui_store_write_row(
-                file, MESH_UI_STORE_KEY_NODE_ENV, i, "%u,%u,%f,%u,%f,%u,%f,%u,%u,%u,%f,%u,%f,%u,%f",
-                node->environment.time, node->environment.has_temperature ? 1U : 0U,
-                (double)node->environment.temperature, node->environment.has_humidity ? 1U : 0U,
+                file, MESH_UI_STORE_KEY_NODE_ENV, i,
+                "%" PRIu32 ",%u,%f,%u,%f,%u,%f,%u,%u,%u,%f,%u,%f,%u,%f", node->environment.time,
+                node->environment.has_temperature ? 1U : 0U, (double)node->environment.temperature,
+                node->environment.has_humidity ? 1U : 0U,
                 (double)node->environment.relative_humidity,
                 node->environment.has_pressure ? 1U : 0U,
                 (double)node->environment.barometric_pressure, node->environment.has_iaq ? 1U : 0U,
@@ -162,19 +171,20 @@ static int mesh_ui_store_save_handshake(FILE *file,
            against a fixed field list, and a variable-length list in one would have to be
            re-parsed by hand for a count that upstream can change. */
         if (node->neighbors.valid) {
-            mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_NODE_NBRS, i, "%u,%u,%u",
-                                    node->neighbors.time, node->neighbors.broadcast_interval_secs,
+            mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_NODE_NBRS, i,
+                                    "%" PRIu32 ",%" PRIu32 ",%u", node->neighbors.time,
+                                    node->neighbors.broadcast_interval_secs,
                                     (unsigned)node->neighbors.count);
             for (uint8_t n = 0; n < node->neighbors.count && n < MESH_UI_MAX_NEIGHBORS; ++n) {
-                mesh_ui_store_write_slot(file, MESH_UI_STORE_KEY_NODE_NBR, i, (uint32_t)n, "%u,%f",
-                                         node->neighbors.entries[n].node_id,
+                mesh_ui_store_write_slot(file, MESH_UI_STORE_KEY_NODE_NBR, i, (uint32_t)n,
+                                         "%" PRIu32 ",%f", node->neighbors.entries[n].node_id,
                                          (double)node->neighbors.entries[n].snr);
             }
         }
         if (node->power.valid) {
             mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_NODE_POWER, i,
-                                    "%u,%u,%f,%u,%f,%u,%f,%u,%f,%u,%f,%u,%f", node->power.time,
-                                    node->power.channel[0].has_voltage ? 1U : 0U,
+                                    "%" PRIu32 ",%u,%f,%u,%f,%u,%f,%u,%f,%u,%f,%u,%f",
+                                    node->power.time, node->power.channel[0].has_voltage ? 1U : 0U,
                                     (double)node->power.channel[0].voltage,
                                     node->power.channel[0].has_current ? 1U : 0U,
                                     (double)node->power.channel[0].current,
@@ -189,43 +199,48 @@ static int mesh_ui_store_save_handshake(FILE *file,
         }
         if (node->air_quality.valid) {
             mesh_ui_store_write_row(
-                file, MESH_UI_STORE_KEY_NODE_AIR, i, "%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%f,%u,%f",
-                node->air_quality.time, node->air_quality.has_pm10 ? 1U : 0U,
-                (unsigned)node->air_quality.pm10_standard, node->air_quality.has_pm25 ? 1U : 0U,
-                (unsigned)node->air_quality.pm25_standard, node->air_quality.has_pm100 ? 1U : 0U,
-                (unsigned)node->air_quality.pm100_standard, node->air_quality.has_co2 ? 1U : 0U,
-                (unsigned)node->air_quality.co2, node->air_quality.has_voc_index ? 1U : 0U,
-                (double)node->air_quality.voc_index, node->air_quality.has_nox_index ? 1U : 0U,
-                (double)node->air_quality.nox_index);
+                file, MESH_UI_STORE_KEY_NODE_AIR, i,
+                "%" PRIu32 ",%u,%u,%u,%u,%u,%u,%u,%u,%u,%f,%u,%f", node->air_quality.time,
+                node->air_quality.has_pm10 ? 1U : 0U, (unsigned)node->air_quality.pm10_standard,
+                node->air_quality.has_pm25 ? 1U : 0U, (unsigned)node->air_quality.pm25_standard,
+                node->air_quality.has_pm100 ? 1U : 0U, (unsigned)node->air_quality.pm100_standard,
+                node->air_quality.has_co2 ? 1U : 0U, (unsigned)node->air_quality.co2,
+                node->air_quality.has_voc_index ? 1U : 0U, (double)node->air_quality.voc_index,
+                node->air_quality.has_nox_index ? 1U : 0U, (double)node->air_quality.nox_index);
         }
         if (node->health.valid) {
             mesh_ui_store_write_row(
-                file, MESH_UI_STORE_KEY_NODE_HEALTH, i, "%u,%u,%u,%u,%u,%u,%f", node->health.time,
-                node->health.has_heart_bpm ? 1U : 0U, (unsigned)node->health.heart_bpm,
-                node->health.has_spo2 ? 1U : 0U, (unsigned)node->health.spo2,
-                node->health.has_temperature ? 1U : 0U, (double)node->health.temperature);
+                file, MESH_UI_STORE_KEY_NODE_HEALTH, i, "%" PRIu32 ",%u,%u,%u,%u,%u,%f",
+                node->health.time, node->health.has_heart_bpm ? 1U : 0U,
+                (unsigned)node->health.heart_bpm, node->health.has_spo2 ? 1U : 0U,
+                (unsigned)node->health.spo2, node->health.has_temperature ? 1U : 0U,
+                (double)node->health.temperature);
         }
         if (node->host.valid) {
             mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_NODE_HOST, i,
-                                    "%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u", node->host.time,
-                                    node->host.has_uptime ? 1U : 0U, node->host.uptime_seconds,
-                                    node->host.has_freemem ? 1U : 0U, node->host.freemem_kib,
-                                    node->host.has_diskfree ? 1U : 0U, node->host.diskfree_mib,
-                                    node->host.has_load ? 1U : 0U, node->host.load1,
-                                    node->host.load5, node->host.load15);
+                                    "%" PRIu32 ",%u,%" PRIu32 ",%u,%" PRIu32 ",%u,%" PRIu32
+                                    ",%u,%" PRIu32 ",%" PRIu32 ",%" PRIu32,
+                                    node->host.time, node->host.has_uptime ? 1U : 0U,
+                                    node->host.uptime_seconds, node->host.has_freemem ? 1U : 0U,
+                                    node->host.freemem_kib, node->host.has_diskfree ? 1U : 0U,
+                                    node->host.diskfree_mib, node->host.has_load ? 1U : 0U,
+                                    node->host.load1, node->host.load5, node->host.load15);
         }
         if (node->relay.valid) {
             const struct mesh_ui_node_relay *relay = &node->relay;
             mesh_ui_store_write_row(
                 file, MESH_UI_STORE_KEY_NODE_RELAY, i,
-                "%u,%u,%u,%d,%d,%f,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u", relay->time,
-                relay->uptime_seconds, (unsigned)relay->tx_queue_len, (int)relay->noise_floor,
-                (int)relay->last_rssi, (double)relay->last_snr, relay->packets_recv,
-                relay->packets_sent, relay->recv_flood, relay->recv_direct, relay->sent_flood,
-                relay->sent_direct, (unsigned)relay->flood_dups, (unsigned)relay->direct_dups,
-                relay->air_time_secs, (unsigned)relay->err_events, relay->has_rx_air_time ? 1U : 0U,
-                relay->rx_air_time_secs, relay->has_recv_errors ? 1U : 0U, relay->recv_errors,
-                relay->has_posts ? 1U : 0U, (unsigned)relay->posted, (unsigned)relay->post_pushes);
+                "%" PRIu32 ",%" PRIu32 ",%u,%d,%d,%f,%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32
+                ",%" PRIu32 ",%" PRIu32 ",%u,%u,%" PRIu32 ",%u,%u,%" PRIu32 ",%u,%" PRIu32
+                ",%u,%u,%u",
+                relay->time, relay->uptime_seconds, (unsigned)relay->tx_queue_len,
+                (int)relay->noise_floor, (int)relay->last_rssi, (double)relay->last_snr,
+                relay->packets_recv, relay->packets_sent, relay->recv_flood, relay->recv_direct,
+                relay->sent_flood, relay->sent_direct, (unsigned)relay->flood_dups,
+                (unsigned)relay->direct_dups, relay->air_time_secs, (unsigned)relay->err_events,
+                relay->has_rx_air_time ? 1U : 0U, relay->rx_air_time_secs,
+                relay->has_recv_errors ? 1U : 0U, relay->recv_errors, relay->has_posts ? 1U : 0U,
+                (unsigned)relay->posted, (unsigned)relay->post_pushes);
         }
     }
 
@@ -246,10 +261,10 @@ void mesh_ui_store_write_message(FILE *file, uint32_t index,
     if (file == NULL || message == NULL) {
         return;
     }
-    mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_MSG, index, "%u,%u,%u,%u,%u,%u,%u",
-                            message->packet_id, message->peer, message->rx_time,
-                            (unsigned)message->channel, (unsigned)message->direction,
-                            (unsigned)message->ack, message->broadcast ? 1U : 0U);
+    mesh_ui_store_write_row(
+        file, MESH_UI_STORE_KEY_MSG, index, "%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%u,%u,%u,%u",
+        message->packet_id, message->peer, message->rx_time, (unsigned)message->channel,
+        (unsigned)message->direction, (unsigned)message->ack, message->broadcast ? 1U : 0U);
 
     /* What the message *is*, as opposed to where it came from. On its own key rather than
        widened onto msg[] for the reason the node detail's groups are: the loader matches
@@ -266,7 +281,7 @@ void mesh_ui_store_write_message(FILE *file, uint32_t index,
        back carrying FAILED and no reason, and the note under the bubble fell from "No route"
        to the bare word - the transcript forgetting, at every launch, the one thing a failed
        message is worth keeping. */
-    mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_MSG_META, index, "%u,%u,%u,%u,%u",
+    mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_MSG_META, index, "%u,%u,%" PRIu32 ",%u,%u",
                             (unsigned)message->kind, message->pki_encrypted ? 1U : 0U,
                             message->reply_id, message->is_reaction ? 1U : 0U,
                             (unsigned)message->ack_error);
@@ -291,7 +306,7 @@ static void mesh_ui_store_save_messages(FILE *file, const struct mesh_ui_message
         return;
     }
 
-    mesh_ui_store_write(file, MESH_UI_STORE_KEY_MESSAGES, "%u,%u", messages->count,
+    mesh_ui_store_write(file, MESH_UI_STORE_KEY_MESSAGES, "%" PRIu32 ",%" PRIu32, messages->count,
                         messages->dropped);
     for (uint32_t i = 0; i < messages->count && i < MESH_UI_MAX_MESSAGES; ++i) {
         mesh_ui_store_write_message(file, i, &messages->entries[i]);
@@ -308,10 +323,10 @@ static void mesh_ui_store_save_read_state(FILE *file, const struct mesh_ui_read_
     if (file == NULL || state == NULL) {
         return;
     }
-    mesh_ui_store_write(file, MESH_UI_STORE_KEY_READ_MARKS, "%u", state->count);
+    mesh_ui_store_write(file, MESH_UI_STORE_KEY_READ_MARKS, "%" PRIu32, state->count);
     for (uint32_t i = 0; i < state->count && i < MESH_UI_READ_MARKS_MAX; ++i) {
         const struct mesh_ui_read_mark *mark = &state->marks[i];
-        mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_READ, i, "%u,%u,%u,%u,%u",
+        mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_READ, i, "%u,%u,%" PRIu32 ",%" PRIu32 ",%u",
                                 (unsigned)mark->kind, (unsigned)mark->channel, mark->node,
                                 mark->packet_id, mark->muted ? 1U : 0U);
     }
@@ -334,10 +349,10 @@ static void mesh_ui_store_save_history(FILE *file, const struct mesh_ui_history 
         return;
     }
     const uint32_t count = mesh_ui_history_airtime_count(history);
-    mesh_ui_store_write(file, MESH_UI_STORE_KEY_AIRTIME_COUNT, "%u", count);
+    mesh_ui_store_write(file, MESH_UI_STORE_KEY_AIRTIME_COUNT, "%" PRIu32, count);
     for (uint32_t i = 0U; i < count; ++i) {
         const struct mesh_ui_airtime_sample *sample = mesh_ui_history_airtime_at(history, i);
-        mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_AIRTIME, i, "%u,%d,%d,%u",
+        mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_AIRTIME, i, "%" PRIu32 ",%d,%d,%u",
                                 newest->time - sample->time, (int)sample->utilization,
                                 (int)sample->tx, sample->gap ? 1U : 0U);
     }
@@ -364,17 +379,17 @@ static void mesh_ui_store_save_traceroutes(FILE *file, const struct mesh_ui_trac
         if (trace->target == 0U || trace->forward_count == 0U) {
             continue;
         }
-        mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_TRACE, i, "%u,%u", trace->target,
-                                trace->completed);
+        mesh_ui_store_write_row(file, MESH_UI_STORE_KEY_TRACE, i, "%" PRIu32 ",%" PRIu32,
+                                trace->target, trace->completed);
         for (uint32_t direction = 0U; direction < 2U; ++direction) {
             const struct mesh_ui_traceroute_hop *path =
                 direction == 0U ? trace->forward : trace->back;
             const uint8_t count = direction == 0U ? trace->forward_count : trace->back_count;
             for (uint8_t hop = 0U; hop < count && hop < MESH_UI_TRACEROUTE_MAX_HOPS; ++hop) {
                 const uint32_t slot = direction * MESH_UI_TRACEROUTE_MAX_HOPS + hop;
-                mesh_ui_store_write_slot(file, MESH_UI_STORE_KEY_TRACE_HOP, i, slot, "%u,%u,%d",
-                                         path[hop].node_id, path[hop].has_snr ? 1U : 0U,
-                                         (int)path[hop].snr_quarter_db);
+                mesh_ui_store_write_slot(
+                    file, MESH_UI_STORE_KEY_TRACE_HOP, i, slot, "%" PRIu32 ",%u,%d",
+                    path[hop].node_id, path[hop].has_snr ? 1U : 0U, (int)path[hop].snr_quarter_db);
                 mesh_ui_store_write_slot_text(file, MESH_UI_STORE_KEY_TRACE_HOP_NAME, i, slot,
                                               path[hop].name);
             }

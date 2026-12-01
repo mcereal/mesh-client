@@ -17,6 +17,7 @@
 #include "mesh/core/message.h"
 #include "mesh/ui/nodes.h"
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -47,7 +48,7 @@ void mesh_ui_nav_node_name(const struct mesh_ui_store *store, uint32_t node_id, 
             break;
         }
     }
-    snprintf(out, out_len, "!%08x", node_id);
+    snprintf(out, out_len, "!%08" PRIx32, node_id);
 }
 
 static const struct mesh_ui_node_summary *

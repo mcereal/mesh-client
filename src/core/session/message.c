@@ -5,6 +5,7 @@
 
 #include "mesh/i18n/strings.h"
 
+#include <inttypes.h>
 #include <pb_decode.h>
 #include <pb_encode.h>
 
@@ -325,7 +326,7 @@ static int mesh_message_handle_routing(struct mesh_message_log *log, const mesht
     meshtastic_Routing routing = meshtastic_Routing_init_default;
     pb_istream_t stream = pb_istream_from_buffer(data->payload.bytes, data->payload.size);
     if (!pb_decode(&stream, meshtastic_Routing_fields, &routing)) {
-        inkwell_log_debug("message", "Ignoring undecodable Routing reply for id %u",
+        inkwell_log_debug("message", "Ignoring undecodable Routing reply for id %" PRIu32,
                           data->request_id);
         return 0;
     }
@@ -340,13 +341,13 @@ static int mesh_message_handle_routing(struct mesh_message_log *log, const mesht
                                   delivered ? MESH_MESSAGE_ACK_DELIVERED : MESH_MESSAGE_ACK_FAILED,
                                   (uint8_t)routing.error_reason)) {
         if (delivered) {
-            inkwell_log_info("message", "Message %u delivered", data->request_id);
+            inkwell_log_info("message", "Message %" PRIu32 " delivered", data->request_id);
         } else {
             /* English, whatever the UI is set to: this line is read by whoever is tailing
                the device log, and a diagnostic that changes language with the handheld's
                settings is a diagnostic that cannot be searched for. */
             inkwell_log_warn(
-                "message", "Message %u failed: %s (Routing_Error %u)", data->request_id,
+                "message", "Message %" PRIu32 " failed: %s (Routing_Error %u)", data->request_id,
                 inkcell_str_in(inkcell_i18n_locale_english(),
                                mesh_message_ack_error_id((uint8_t)routing.error_reason)),
                 (unsigned)routing.error_reason);
@@ -451,7 +452,7 @@ int mesh_message_ingest(struct mesh_message_log *log, const meshtastic_MeshPacke
     }
 
     static const char *const k_kind_names[] = {"text", "alert", "detection"};
-    inkwell_log_info("message", "%s %s from 0x%08x on channel %u (%zu chars)",
+    inkwell_log_info("message", "%s %s from 0x%08" PRIx32 " on channel %u (%zu chars)",
                      message.direction == MESH_MESSAGE_OUTBOUND ? "Echoed" : "Received",
                      message.is_reaction ? "reaction" : k_kind_names[message.kind], message.from,
                      (unsigned)message.channel, strlen(message.text));

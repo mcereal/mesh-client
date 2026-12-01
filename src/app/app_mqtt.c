@@ -30,6 +30,7 @@
 #include "mesh/ui/mqtt.h"
 #include "mesh/ui/store_mqtt.h"
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -133,7 +134,7 @@ bool mesh_app_mqtt_plan(const struct mesh_session *session,
      * collides. This has no such pool: the gate above means there is always a node number by the
      * time anything connects.
      */
-    (void)snprintf(out->client_id, sizeof out->client_id, "meshclient-!%08x",
+    (void)snprintf(out->client_id, sizeof out->client_id, "meshclient-!%08" PRIx32,
                    session->handshake.my_info.my_node_num);
     return true;
 }

@@ -26,6 +26,7 @@
 #include "mesh/ui/store_keys.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -61,7 +62,7 @@ static bool archive_subject(const struct mesh_ui_archive *archive, uint8_t kind,
         written = snprintf(out, out_len, "c%02x", (unsigned)channel);
         break;
     case MESH_UI_CONVERSATION_DIRECT:
-        written = snprintf(out, out_len, "n%08x", node);
+        written = snprintf(out, out_len, "n%08" PRIx32, node);
         break;
     /* Neither names a conversation - one is a view over all of them and the other is a button -
        so neither has a file, exactly as neither can be deleted. */

@@ -2,6 +2,14 @@
 # version 3 lands. Deliberately not raised to match: presets are a command-line feature, and
 # nothing here is written against a policy newer than this. A too-old cmake is turned away by
 # the presets file itself, which says so by name.
+# A third way: as an ESP-IDF component, when ESP-IDF's build includes this file. That build owns
+# the project, the toolchain and the flags, so nothing below applies; cmake/esp-idf.cmake says
+# what the component holds.
+if(ESP_PLATFORM)
+    include(${CMAKE_CURRENT_LIST_DIR}/cmake/esp-idf.cmake)
+    return()
+endif()
+
 cmake_minimum_required(VERSION 3.18)
 project(meshclient VERSION 2.78.1 LANGUAGES C)
 
@@ -70,148 +78,8 @@ if(MESHCLIENT_ENABLE_UBSAN)
     target_link_options(meshclient_options INTERFACE -fsanitize=undefined)
 endif()
 
-add_library(meshclient_core
-    src/app/app.c
-    src/app/app_actions.c
-    src/app/app_backup.c
-    src/app/app_profile.c
-    src/app/app_mqtt.c
-    src/app/app_probe.c
-    src/app/app_publish.c
-    src/app/app_settings.c
-    src/core/session/channel_share.c
-    src/core/session/contact_share.c
-    src/core/runtime/config.c
-    src/core/firmware/dfu_package.c
-    src/core/firmware/esp_image.c
-    src/core/firmware/firmware.c
-    src/core/firmware/firmware_catalog.c
-    src/core/firmware/firmware_meshcore.c
-    src/core/firmware/firmware_tern.c
-    src/core/firmware/firmware_dfu.c
-    src/core/firmware/firmware_fetch.c
-    src/core/firmware/firmware_install.c
-    src/core/firmware/firmware_ota.c
-    src/core/firmware/firmware_serial.c
-    src/core/firmware/firmware_update.c
-    src/core/backup/radio_backup.c
-    src/core/backup/radio_backup_diff.c
-    src/core/backup/radio_backup_meshtastic.c
-    src/core/backup/radio_profile.c
-    src/core/backup/radio_profile_cfg.c
-    src/core/protocol/protocol.c
-    src/core/lifetime/lifetime.c
-    src/core/meshcore/meshcore.c
-    src/core/meshcore/meshcore_backup.c
-    src/core/meshcore/meshcore_codec.c
-    src/core/tern/tern.c
-    src/core/tern/tern_codec.c
-    src/core/session/key_verification.c
-    src/core/session/message.c
-    src/core/session/waypoint.c
-    src/core/session/radio_settings.c
-    src/core/session/session.c
-    src/core/session/store_forward.c
-    src/core/firmware/uf2.c
-    src/core/update/updater.c
-    src/core/report/crash_upload.c
-    src/core/maps/map_packs.c
-    src/core/update/version.c
-    src/transport/transport_registry.c
-    src/transport/stream_link.c
-    src/transport/ble/ble_dfu.c
-    src/transport/ble/ble_hci.c
-    src/transport/ble/ble_ota.c
-    src/transport/ble/ble_transport.c
-    src/transport/ble/ble_gatt.c
-    src/transport/serial/esp_loader.c
-    src/transport/serial/serial_transport.c
-    src/transport/serial/serial_usb.c
-    src/transport/tcp/tcp_transport.c
-    src/proto/ble_profile.c
-    src/proto/channel_url.c
-    src/proto/contact_url.c
-    src/proto/meshcore_framing.c
-    src/proto/meshcore_url.c
-    src/proto/mqtt_topic.c
-    src/proto/stream_framing.c
-    src/proto/tern_framing.c
-    src/geo/coords.c
-    src/geo/mercator.c
-    src/geo/vector.c
-    src/map/source_pack.c
-    src/map/stack.c
-    src/map/tile.c
-    src/map/tile_cache.c
-    src/map/tile_image.c
-    src/map/viewport.c
-    src/utils/crash.c
-    src/utils/file.c
-    src/i18n/net_reason.c
-    src/i18n/strings.c
-    src/i18n/locale_es.c
-    src/ui/tables/mqtt.c
-    src/ui/tables/trend.c
-    src/ui/tables/actions.c
-    src/ui/tables/backups.c
-    src/ui/tables/profiles.c
-    src/ui/views/channel_share.c
-    src/ui/views/contact_share.c
-    src/ui/views/firmware_progress.c
-    src/ui/tables/chrome.c
-    src/ui/tables/help.c
-    src/ui/tables/delivery.c
-    src/ui/tables/duration.c
-    src/ui/store/store_archive.c
-    src/ui/store/store.c
-    src/ui/store/store_file.c
-    src/ui/store/store_keys.c
-    src/ui/store/store_trends.c
-    src/ui/store/history.c
-    src/ui/nav/controller.c
-    src/ui/views/map.c
-    src/ui/nav/nav.c
-    src/ui/nav/nav_canned.c
-    src/ui/nav/nav_click.c
-    src/ui/nav/nav_conversations.c
-    src/ui/nav/nav_keyboard.c
-    src/ui/nav/nav_map.c
-    src/ui/nav/nav_settings.c
-    src/ui/nav/nav_waypoints.c
-    src/ui/tables/reactions.c
-    src/ui/tables/repeater_commands.c
-    src/ui/settings/settings.c
-    src/ui/settings/settings_codec.c
-    src/ui/settings/settings_rows.c
-    src/ui/nav/route.c
-    src/ui/tables/status.c
-    src/ui/views/node_detail.c
-    src/ui/views/reach.c
-    src/ui/tables/devices.c
-    src/ui/tables/nodes.c
-    src/ui/tables/protocols.c
-    src/ui/tables/units.c
-    src/ui/tables/menu.c
-    src/ui/views/waypoints.c
-    src/ui/backends/stub.c
-    src/ui/backends/cli.c
-    src/ui/backends/fb_app.c
-    src/ui/backends/fb_map.c
-    src/ui/backends/fb_screens_chart.c
-    src/ui/backends/fb_screens_code.c
-    src/ui/backends/fb_screens_firmware.c
-    src/ui/backends/fb_screens_compose.c
-    src/ui/backends/fb_screens_devices.c
-    src/ui/backends/fb_screens_frame.c
-    src/ui/backends/fb_screens_messages.c
-    src/ui/backends/fb_screens_nodes.c
-    src/ui/backends/fb_screens_overlays.c
-    src/ui/backends/fb_screens_settings.c
-    src/ui/backends/fb_screens_status.c
-    src/ui/backends/fb_screens_waypoints.c
-    src/ui/store/preferences.c
-    src/ui/tables/trust.c
-)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources.cmake)
+add_library(meshclient_core ${MESHCLIENT_SOURCES})
 
 # Keep the host policy at the build boundary. Shared app code only consumes the selected
 # default; it does not need a growing list of platform conditionals.

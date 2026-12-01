@@ -170,6 +170,19 @@ make docker-pak      # static aarch64 build -> dist/MeshClient.pak.zip (+ .sha25
 `make help` lists the rest. Sanitizers: `make debug CMAKE_ARGS="-- -DMESHCLIENT_ENABLE_ASAN=ON"`
 (or `UBSAN`). `make format` runs clang-format over the tree.
 
+**On a microcontroller.** Under ESP-IDF's build, `CMakeLists.txt` is a component
+(`cmake/esp-idf.cmake`).
+- **Using it:** put the repository under a firmware's `components/` as `meshclient`, beside
+  inkwell, inkcell and inkstand, which are components the same way.
+- **What it compiles:** every source and the generated protobufs. Its state, megabytes of it, is
+  placed in PSRAM when the firmware enables `CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY`.
+- **What refuses:** Bluetooth, serial and the resolver have no backend there, and refuse at run
+  time.
+- **The protobuf generator:** needs a Python with `protobuf` and `grpcio-tools`. Name one with
+  `-DMESHCLIENT_NANOPB_PYTHON=...`, for example the `.venv` that `make setup` makes.
+
+`tests/esp-idf/` builds and links the whole client for an ESP32-S3, and CI builds it.
+
 ### Seeing a UI change
 
 `make ui-capture` walks the HUD through a scripted sequence of button presses and renders every

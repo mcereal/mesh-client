@@ -6,6 +6,7 @@
 
 #include "meshtastic/portnums.pb.h"
 
+#include <inttypes.h>
 #include <pb_decode.h>
 #include <pb_encode.h>
 
@@ -190,7 +191,7 @@ int mesh_radio_settings_set_admin_dest(struct mesh_radio_settings *settings, uin
     if (node_id == 0U) {
         inkwell_log_info("admin", "Administering the connected radio again");
     } else {
-        inkwell_log_info("admin", "Administering node 0x%08x over the mesh", node_id);
+        inkwell_log_info("admin", "Administering node 0x%08" PRIx32 " over the mesh", node_id);
     }
     return 0;
 }
@@ -572,16 +573,16 @@ static int mesh_radio_settings_ingest_routing(struct mesh_radio_settings *settin
         pb_istream_from_buffer(packet->decoded.payload.bytes, packet->decoded.payload.size);
     int32_t error = 0;
     if (!pb_decode(&stream, meshtastic_Routing_fields, &routing)) {
-        inkwell_log_warn("admin", "Undecodable Routing reply to admin request %u: %s", request_id,
-                         PB_GET_ERROR(&stream));
+        inkwell_log_warn("admin", "Undecodable Routing reply to admin request %" PRIu32 ": %s",
+                         request_id, PB_GET_ERROR(&stream));
     } else if (routing.which_variant == meshtastic_Routing_error_reason_tag) {
         error = (int32_t)routing.error_reason;
     }
     if (error == 0) {
-        inkwell_log_info("admin", "Admin request %u acknowledged", request_id);
+        inkwell_log_info("admin", "Admin request %" PRIu32 " acknowledged", request_id);
     } else {
-        inkwell_log_warn("admin", "Admin request %u rejected: routing error %d", request_id,
-                         (int)error);
+        inkwell_log_warn("admin", "Admin request %" PRIu32 " rejected: routing error %d",
+                         request_id, (int)error);
     }
     mesh_radio_settings_finish_pending(settings, request_id, error);
     return 1;
@@ -606,7 +607,7 @@ int mesh_radio_settings_ingest(struct mesh_radio_settings *settings,
     pb_istream_t stream =
         pb_istream_from_buffer(packet->decoded.payload.bytes, packet->decoded.payload.size);
     if (!pb_decode(&stream, meshtastic_AdminMessage_fields, &admin)) {
-        inkwell_log_warn("admin", "Undecodable AdminMessage (request_id=%u): %s",
+        inkwell_log_warn("admin", "Undecodable AdminMessage (request_id=%" PRIu32 "): %s",
                          packet->decoded.request_id, PB_GET_ERROR(&stream));
         mesh_radio_settings_finish_pending(settings, packet->decoded.request_id, 0);
         return 1;
@@ -632,7 +633,8 @@ int mesh_radio_settings_ingest(struct mesh_radio_settings *settings,
      * another's name, in the rows the tab is drawing under that name right now.
      */
     if (!is_targets) {
-        inkwell_log_info("admin", "Admin reply for another node (request_id=%u); passkey only",
+        inkwell_log_info("admin",
+                         "Admin reply for another node (request_id=%" PRIu32 "); passkey only",
                          packet->decoded.request_id);
         mesh_radio_settings_finish_pending(settings, packet->decoded.request_id, 0);
         return 1;
@@ -685,7 +687,8 @@ int mesh_radio_settings_ingest(struct mesh_radio_settings *settings,
         break;
     }
 
-    inkwell_log_info("admin", "Admin reply: %s (request_id=%u, variant=%u, session passkey %s)",
+    inkwell_log_info("admin",
+                     "Admin reply: %s (request_id=%" PRIu32 ", variant=%u, session passkey %s)",
                      what, packet->decoded.request_id, (unsigned)admin.which_payload_variant,
                      settings->has_session_passkey ? "held" : "absent");
     mesh_radio_settings_finish_pending(settings, packet->decoded.request_id, 0);
@@ -1010,7 +1013,8 @@ int mesh_radio_settings_encode_request(const struct mesh_radio_settings *setting
          */
         if (request->dest != settings->admin_dest ||
             settings->admin_dest_key_len != MESH_ADMIN_PUBLIC_KEY_LEN) {
-            inkwell_log_warn("admin", "No public key for admin destination 0x%08x", request->dest);
+            inkwell_log_warn("admin", "No public key for admin destination 0x%08" PRIx32,
+                             request->dest);
             return -EINVAL;
         }
         packet->to = request->dest;
@@ -1414,8 +1418,8 @@ size_t mesh_radio_settings_cancel_key_verification(struct mesh_radio_settings *s
             memset(&settings->queue[slot], 0, sizeof settings->queue[slot]);
         }
         settings->queue_len = kept;
-        inkwell_log_info("admin", "Dropped %zu unsent verification step(s) for 0x%08x", dropped,
-                         node_id);
+        inkwell_log_info("admin", "Dropped %zu unsent verification step(s) for 0x%08" PRIx32,
+                         dropped, node_id);
     }
     return dropped;
 }
@@ -1719,7 +1723,8 @@ bool mesh_radio_settings_next_request(struct mesh_radio_settings *settings, uint
         if (now_ms - settings->pending_sent_at_ms < deadline) {
             return false;
         }
-        inkwell_log_warn("admin", "No reply to admin request %u after %u ms; moving on",
+        inkwell_log_warn("admin",
+                         "No reply to admin request %" PRIu32 " after %" PRIu32 " ms; moving on",
                          settings->pending_request_id, deadline);
         settings->timeouts += 1U;
         if (settings->pending_dest != 0U) {
@@ -1748,7 +1753,8 @@ bool mesh_radio_settings_next_request(struct mesh_radio_settings *settings, uint
          * moved or the path has come back.
          */
         if (give_up) {
-            inkwell_log_warn("admin", "Node 0x%08x has not answered %u admin requests; giving up",
+            inkwell_log_warn("admin",
+                             "Node 0x%08" PRIx32 " has not answered %u admin requests; giving up",
                              settings->admin_dest, MESH_RADIO_SETTINGS_REMOTE_GIVE_UP);
             memset(settings->queue, 0, sizeof settings->queue);
             settings->queue_head = 0U;

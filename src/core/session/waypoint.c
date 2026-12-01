@@ -8,6 +8,7 @@
 
 #include "meshtastic/portnums.pb.h"
 
+#include <inttypes.h>
 #include <pb_decode.h>
 #include <pb_encode.h>
 
@@ -145,7 +146,8 @@ uint32_t mesh_waypoint_book_prune(struct mesh_waypoint_book *book, uint32_t now)
         if (mesh_waypoint_state(entry, now) == MESH_WAYPOINT_LIVE) {
             continue;
         }
-        inkwell_log_info("waypoint", "Waypoint %u \"%s\" has expired", entry->id, entry->name);
+        inkwell_log_info("waypoint", "Waypoint %" PRIu32 " \"%s\" has expired", entry->id,
+                         entry->name);
         (void)mesh_waypoint_book_forget(book, entry->id);
         removed++;
     }
@@ -175,14 +177,15 @@ int mesh_waypoint_ingest_stored(struct mesh_waypoint_book *book,
     meshtastic_Waypoint decoded = meshtastic_Waypoint_init_default;
     pb_istream_t stream = pb_istream_from_buffer(data->payload.bytes, data->payload.size);
     if (!pb_decode(&stream, meshtastic_Waypoint_fields, &decoded)) {
-        inkwell_log_debug("waypoint", "Bad WAYPOINT_APP from 0x%08x: %s", packet->from,
+        inkwell_log_debug("waypoint", "Bad WAYPOINT_APP from 0x%08" PRIx32 ": %s", packet->from,
                           PB_GET_ERROR(&stream));
         return 0;
     }
     if (decoded.id == 0U) {
         /* Without an id there is nothing to key on: two copies would be two places, and an edit
            would be a third. */
-        inkwell_log_debug("waypoint", "Ignoring a waypoint with no id from 0x%08x", packet->from);
+        inkwell_log_debug("waypoint", "Ignoring a waypoint with no id from 0x%08" PRIx32,
+                          packet->from);
         return 0;
     }
 
@@ -225,7 +228,8 @@ int mesh_waypoint_ingest_stored(struct mesh_waypoint_book *book,
     if (held != NULL && held->locked_to != 0U && packet->from != held->locked_to &&
         mesh_waypoint_state(held, heard) == MESH_WAYPOINT_LIVE) {
         inkwell_log_info("waypoint",
-                         "Ignoring a change to waypoint %u from 0x%08x: locked to 0x%08x",
+                         "Ignoring a change to waypoint %" PRIu32 " from 0x%08" PRIx32
+                         ": locked to 0x%08" PRIx32,
                          waypoint.id, packet->from, held->locked_to);
         return 0;
     }
@@ -241,7 +245,7 @@ int mesh_waypoint_ingest_stored(struct mesh_waypoint_book *book,
     const enum mesh_waypoint_state state = mesh_waypoint_state(&waypoint, heard);
     if (state != MESH_WAYPOINT_LIVE) {
         const bool had = mesh_waypoint_book_forget(book, waypoint.id);
-        inkwell_log_info("waypoint", "Waypoint %u %s%s", waypoint.id,
+        inkwell_log_info("waypoint", "Waypoint %" PRIu32 " %s%s", waypoint.id,
                          state == MESH_WAYPOINT_DELETED ? "withdrawn" : "arrived expired",
                          had ? "; dropped the copy we held" : "");
         return had ? 1 : 0;
@@ -255,7 +259,8 @@ int mesh_waypoint_ingest_stored(struct mesh_waypoint_book *book,
     if (out_stored != NULL) {
         *out_stored = stored;
     }
-    inkwell_log_info("waypoint", "%s waypoint %u \"%s\" from 0x%08x on channel %u",
+    inkwell_log_info("waypoint",
+                     "%s waypoint %" PRIu32 " \"%s\" from 0x%08" PRIx32 " on channel %u",
                      known ? "Updated" : "Received", waypoint.id, waypoint.name, packet->from,
                      (unsigned)waypoint.channel);
     return 1;
@@ -288,7 +293,7 @@ int mesh_waypoint_encode(const struct mesh_waypoint_request *request, uint8_t *o
     uint8_t body[MESH_MESSAGE_TEXT_MAX];
     pb_ostream_t body_stream = pb_ostream_from_buffer(body, sizeof body);
     if (!pb_encode(&body_stream, meshtastic_Waypoint_fields, &payload)) {
-        inkwell_log_error("waypoint", "Failed to encode waypoint %u: %s", waypoint->id,
+        inkwell_log_error("waypoint", "Failed to encode waypoint %" PRIu32 ": %s", waypoint->id,
                           PB_GET_ERROR(&body_stream));
         return -EIO;
     }

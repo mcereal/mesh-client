@@ -407,6 +407,30 @@ jobs:
             dist/meshclient-miyoomini-armhf
           if-no-files-found: error
 
+  # The client as an ESP-IDF component (cmake/esp-idf.cmake), built for an ESP32-S3 inside
+  # Espressif's own image: every source, the generated protobufs, and its state placed in PSRAM.
+  # A firmware that runs the client on a board - a T-Deck, its radio a Tern node beside it - stands
+  # on this, and a 32-bit newlib target is where a %u given a uint32_t stops compiling.
+  esp-idf:
+    name: ESP-IDF (esp32s3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # ESP-IDF's Python is the one its image runs the build with, and the nanopb generator needs
+      # protobuf and grpcio-tools in it.
+      - name: Build tests/esp-idf
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5
+          target: esp32s3
+          path: tests/esp-idf
+          command: python -m pip install protobuf grpcio-tools && idf.py build
+
   # The desktop and server download, on every pull request, for the reason the job above it
   # exists: a release is the wrong place to discover that something no longer builds against
   # musl. This one is cheap enough not to need the toolchain cache that job has - musl-gcc comes

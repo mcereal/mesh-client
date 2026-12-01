@@ -6,6 +6,7 @@
 #include "meshtastic/portnums.pb.h"
 #include "meshtastic/storeforward.pb.h"
 
+#include <inttypes.h>
 #include <pb_decode.h>
 #include <pb_encode.h>
 
@@ -247,7 +248,7 @@ int mesh_store_forward_ingest(struct mesh_store_forward *state, const meshtastic
     if (!pb_decode(&stream, meshtastic_StoreAndForward_fields, &sf)) {
         /* Untrusted radio content: logged and dropped, never an error the caller has to
            handle. The packet is still claimed - it was a Store & Forward frame. */
-        inkwell_log_debug("store-forward", "Bad frame from 0x%08x: %s", packet->from,
+        inkwell_log_debug("store-forward", "Bad frame from 0x%08" PRIx32 ": %s", packet->from,
                           PB_GET_ERROR(&stream));
         return MESH_STORE_FORWARD_EVENT_NONE;
     }
@@ -277,7 +278,8 @@ int mesh_store_forward_ingest(struct mesh_store_forward *state, const meshtastic
     const bool running = state->state == (uint8_t)MESH_STORE_FORWARD_REQUESTED ||
                          state->state == (uint8_t)MESH_STORE_FORWARD_REPLAYING;
     if (router_authored && running && state->router != 0U && packet->from != state->router) {
-        inkwell_log_debug("store-forward", "Ignoring a frame from 0x%08x; 0x%08x is answering",
+        inkwell_log_debug("store-forward",
+                          "Ignoring a frame from 0x%08" PRIx32 "; 0x%08" PRIx32 " is answering",
                           packet->from, state->router);
         return MESH_STORE_FORWARD_EVENT_NONE;
     }
@@ -324,7 +326,8 @@ int mesh_store_forward_ingest(struct mesh_store_forward *state, const meshtastic
         state->stored = 0U;
         state->state = (uint8_t)(state->expected == 0U ? MESH_STORE_FORWARD_EMPTY
                                                        : MESH_STORE_FORWARD_REPLAYING);
-        inkwell_log_info("store-forward", "Router 0x%08x is replaying %u message(s)", packet->from,
+        inkwell_log_info("store-forward",
+                         "Router 0x%08" PRIx32 " is replaying %" PRIu32 " message(s)", packet->from,
                          state->expected);
         return MESH_STORE_FORWARD_EVENT_HISTORY;
     }
@@ -362,14 +365,14 @@ int mesh_store_forward_ingest(struct mesh_store_forward *state, const meshtastic
         store_forward_note_router(state, packet, now);
         state->last_ms = now_ms;
         state->state = (uint8_t)MESH_STORE_FORWARD_BUSY;
-        inkwell_log_info("store-forward", "Router 0x%08x is busy", packet->from);
+        inkwell_log_info("store-forward", "Router 0x%08" PRIx32 " is busy", packet->from);
         return MESH_STORE_FORWARD_EVENT_REFUSED;
 
     case meshtastic_StoreAndForward_RequestResponse_ROUTER_ERROR:
         store_forward_note_router(state, packet, now);
         state->last_ms = now_ms;
         state->state = (uint8_t)MESH_STORE_FORWARD_FAILED;
-        inkwell_log_warn("store-forward", "Router 0x%08x reports an error", packet->from);
+        inkwell_log_warn("store-forward", "Router 0x%08" PRIx32 " reports an error", packet->from);
         return MESH_STORE_FORWARD_EVENT_REFUSED;
 
     case meshtastic_StoreAndForward_RequestResponse_ROUTER_STATS:
@@ -411,7 +414,8 @@ bool mesh_store_forward_tick(struct mesh_store_forward *sf, uint64_t now_ms) {
     case MESH_STORE_FORWARD_REQUESTED:
         if (since >= MESH_STORE_FORWARD_REQUEST_TIMEOUT_MS) {
             sf->state = (uint8_t)MESH_STORE_FORWARD_TIMEOUT;
-            inkwell_log_info("store-forward", "Router 0x%08x did not answer the history request",
+            inkwell_log_info("store-forward",
+                             "Router 0x%08" PRIx32 " did not answer the history request",
                              sf->router);
             /* And it is forgotten, so the next press goes looking rather than asking the same
                silence again. The cursor goes with it: it indexes a table inside that router. */
@@ -424,7 +428,8 @@ bool mesh_store_forward_tick(struct mesh_store_forward *sf, uint64_t now_ms) {
     case MESH_STORE_FORWARD_REPLAYING:
         if (since >= MESH_STORE_FORWARD_REPLAY_GAP_MS) {
             sf->state = (uint8_t)MESH_STORE_FORWARD_DONE;
-            inkwell_log_info("store-forward", "Replay stopped after %u of %u message(s)",
+            inkwell_log_info("store-forward",
+                             "Replay stopped after %" PRIu32 " of %" PRIu32 " message(s)",
                              sf->received, sf->expected);
             return true;
         }

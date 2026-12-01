@@ -25,6 +25,7 @@
 #include "mesh/ui/store_keys.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -60,7 +61,7 @@ static bool trends_subject(const struct mesh_ui_trends *trends, uint32_t node_id
         out == NULL) {
         return false;
     }
-    const int written = snprintf(out, out_len, "n%08x", node_id);
+    const int written = snprintf(out, out_len, "n%08" PRIx32, node_id);
     return written > 0 && written < (int)out_len;
 }
 

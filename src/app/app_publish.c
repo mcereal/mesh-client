@@ -38,6 +38,7 @@
 #include "mesh/utils/crash.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -175,7 +176,7 @@ void mesh_app_format_peer_name(const struct mesh_handshake_status *status, uint3
         }
     }
 
-    snprintf(out, out_len, "!%08x", node_id);
+    snprintf(out, out_len, "!%08" PRIx32, node_id);
 }
 
 /* A lifetime SET as the UI carries it. The set is capped at MESH_LIFETIME_NODES_MAX, so the
@@ -637,7 +638,7 @@ void mesh_app_seed_nodes_from_cache(struct mesh_app *app) {
         ++seeded;
     }
     if (seeded > 0U) {
-        inkwell_log_info("app", "Restored %u node%s from the cached roster", seeded,
+        inkwell_log_info("app", "Restored %" PRIu32 " node%s from the cached roster", seeded,
                          seeded == 1U ? "" : "s");
     }
     /* What the roster already knew before any radio was attached. Without this baseline the
@@ -2386,7 +2387,7 @@ static void mesh_app_report_meshcore_notice(struct mesh_app *app,
     default:
         return;
     }
-    inkwell_log_info("meshcore", "Request %u to 0x%08x ended: %u", (unsigned)notice->cmd,
+    inkwell_log_info("meshcore", "Request %u to 0x%08" PRIx32 " ended: %u", (unsigned)notice->cmd,
                      notice->node_id, (unsigned)notice->answer);
     if (app->config.run_mode != MESH_APP_RUN_FOREGROUND) {
         return;
@@ -2816,7 +2817,8 @@ static void mesh_app_report_off_radio_nodes(struct mesh_app *app) {
     char toast[MESH_UI_NAV_TOAST_MAX];
     inkcell_str_format(toast, sizeof toast, MESH_STR_TOAST_NODES_OFF_RADIO, now);
     mesh_ui_store_set_toast(&app->ui_store, inkwell_time_monotonic_ms(), toast);
-    inkwell_log_info("app", "Roster and NodeDB diverged: %u off radio, was %u", now, before);
+    inkwell_log_info("app", "Roster and NodeDB diverged: %" PRIu32 " off radio, was %" PRIu32, now,
+                     before);
 }
 
 void mesh_app_publish_ui_state(struct mesh_app *app) {

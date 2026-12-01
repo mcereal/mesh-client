@@ -1,4 +1,6 @@
+#ifndef _GNU_SOURCE /* a build that defines it already (ESP-IDF does) keeps its own */
 #define _GNU_SOURCE
+#endif
 #define _POSIX_C_SOURCE 200809L
 
 #include "inkwell/base/log.h"
@@ -742,8 +744,15 @@ mesh_serial_transport_handshake_status(struct mesh_transport *transport) {
 
 struct mesh_transport *mesh_serial_transport(void) {
     /* The descriptor reads as closed before start() calls mesh_stream_link_init(): a zeroed
-       struct would have fd 0, which is stdin and is very much open. */
-    static struct mesh_serial_transport_state state = {.link = {.stream = {.fd = -1}}};
+       struct would have fd 0, which is stdin and is very much open. Set on first use rather than
+       by an initializer, which would put the whole state - a Meshtastic session - in .data: see
+       mesh_tcp_transport(). */
+    static struct mesh_serial_transport_state state;
+    static bool state_ready;
+    if (!state_ready) {
+        state.link.stream.fd = -1;
+        state_ready = true;
+    }
     static struct mesh_transport transport = {
         .name = "serial",
         .state = &state,
