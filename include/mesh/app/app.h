@@ -14,6 +14,7 @@
 #include "inkwell/net/mqtt.h"
 #include "inkwell/runtime/loop.h"
 #include "inkwell/runtime/signals.h"
+#include "mesh/app/host.h"
 #include "mesh/core/config.h"
 #include "mesh/core/crash_upload.h"
 #include "mesh/core/firmware.h"
@@ -130,6 +131,8 @@ struct mesh_app {
     /* inkos's panel, when this is an app there (MESHCLIENT_INKOS_SDK at build time). */
     struct inkos_backend_context ui_inkos_context;
 #endif
+    /* The firmware's panel, when it supplied one (mesh_app_config.host_ui). */
+    struct mesh_app_host_ui ui_host_context;
     /* The control socket, when --ui-control or MESHCLIENT_UI_CONTROL named one. */
     struct inkstand_control control;
     struct mesh_ui_preferences ui_preferences;

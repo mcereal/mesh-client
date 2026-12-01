@@ -3,6 +3,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+struct mesh_host_link;
+struct inkcell_backend;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -35,6 +38,14 @@ struct mesh_app_config {
      * opened only by someone who asked for it. 104 is the smaller of the two platforms' sun_path.
      */
     char ui_control_path[104];
+    /*
+     * What the program the client runs in supplies, where it is a firmware rather than an OS: a
+     * radio beside the client (mesh/transport/host.h) and a panel it draws itself (an inkcell
+     * backend handed a struct mesh_app_host_ui - see mesh/app/host.h). NULL for neither, which is
+     * every build that is a program of its own. Borrowed: they outlive the app.
+     */
+    const struct mesh_host_link *host_link;
+    const struct inkcell_backend *host_ui;
 };
 
 struct mesh_app_config mesh_app_config_default(void);
