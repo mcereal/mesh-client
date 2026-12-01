@@ -317,10 +317,9 @@ void fb_render_compose(struct inkcell_draw_state *state, const struct mesh_ui_sn
 void fb_render_picker(struct inkcell_draw_state *state, const struct mesh_ui_snapshot *snapshot,
                       struct inkcell_fb_layout *layout) {
     const struct mesh_ui_nav *nav = &snapshot->nav;
-    struct mesh_ui_store view;
-    mesh_ui_store_view(snapshot, &view);
+    const struct mesh_ui_store *view = mesh_ui_store_view_of(snapshot);
 
-    const uint32_t count = mesh_ui_nav_picker_count(&view);
+    const uint32_t count = mesh_ui_nav_picker_count(view);
     char title[96];
     mesh_ui_chrome_list_title(title, sizeof title, inkcell_str(MESH_STR_PICKER_TITLE), count, count,
                               0U);
@@ -343,7 +342,7 @@ void fb_render_picker(struct inkcell_draw_state *state, const struct mesh_ui_sna
     while (inkcell_fb_list_next(&list, &i)) {
         uint32_t node = 0U;
         uint8_t channel = 0U;
-        if (!mesh_ui_nav_picker_row(&view, i, &node, &channel, name, sizeof name)) {
+        if (!mesh_ui_nav_picker_row(view, i, &node, &channel, name, sizeof name)) {
             break;
         }
         const bool is_channel = (node == MESH_MESSAGE_BROADCAST_ADDR);
@@ -367,7 +366,7 @@ void fb_render_picker(struct inkcell_draw_state *state, const struct mesh_ui_sna
          * two were fighting over one disc.
          */
         uint32_t tint = 0U;
-        mesh_ui_nav_target_avatar(&view, node, channel, initials, sizeof initials, &tint);
+        mesh_ui_nav_target_avatar(view, node, channel, initials, sizeof initials, &tint);
         /* Keyed on the row, above everything the settings fields reach. The picker closes on the
            press that changes the answer, so this never animates in place - it is the same
            control the rest of the UI uses, drawn at rest. */

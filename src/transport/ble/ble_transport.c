@@ -2318,21 +2318,23 @@ const struct mesh_message_log *mesh_ble_transport_messages(struct mesh_transport
     return mesh_session_messages(mesh_ble_transport_session(transport));
 }
 
-struct mesh_handshake_status mesh_ble_transport_handshake_status(struct mesh_transport *transport) {
-    struct mesh_handshake_status status;
+void mesh_ble_transport_handshake_status(struct mesh_transport *transport,
+                                         struct mesh_handshake_status *out) {
+    if (out == NULL) {
+        return;
+    }
     const struct mesh_session *session = mesh_ble_transport_session(transport);
     if (session == NULL) {
-        memset(&status, 0, sizeof status);
-        return status;
+        memset(out, 0, sizeof *out);
+        return;
     }
-    status = session->handshake;
-    if (status.node_count > MESH_SESSION_MAX_NODES) {
-        status.node_count = MESH_SESSION_MAX_NODES;
+    *out = session->handshake;
+    if (out->node_count > MESH_SESSION_MAX_NODES) {
+        out->node_count = MESH_SESSION_MAX_NODES;
     }
-    if (status.channel_count > MESH_SESSION_MAX_CHANNELS) {
-        status.channel_count = MESH_SESSION_MAX_CHANNELS;
+    if (out->channel_count > MESH_SESSION_MAX_CHANNELS) {
+        out->channel_count = MESH_SESSION_MAX_CHANNELS;
     }
-    return status;
 }
 
 struct mesh_transport *mesh_ble_transport(void) {

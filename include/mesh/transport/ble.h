@@ -120,7 +120,10 @@ const struct mesh_message_log *mesh_ble_transport_messages(struct mesh_transport
    functions below are conveniences over it for callers that only hold the transport. */
 struct mesh_session *mesh_ble_transport_session(struct mesh_transport *transport);
 
-struct mesh_handshake_status mesh_ble_transport_handshake_status(struct mesh_transport *transport);
+/* The session's handshake, its counts clamped to the session's tables, into `out` - which a
+   caller provides because the record is ~180 KB, too large to hand back on a handheld's stack. */
+void mesh_ble_transport_handshake_status(struct mesh_transport *transport,
+                                         struct mesh_handshake_status *out);
 
 /* Borrowed view of the connected radio's configuration (Config/ModuleConfig sections,
    owner, metadata, admin session). Reset with the handshake on every (re)connect. Valid

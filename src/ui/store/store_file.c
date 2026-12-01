@@ -1524,9 +1524,10 @@ int mesh_ui_store_load(struct mesh_ui_store *store, const char *path) {
         return -errno;
     }
 
-    /* On the stack, as the four records it replaced were: the roster alone is 68 KB, and the
-       client is single-threaded with the main thread's own stack under it. */
-    struct mesh_ui_store_cache cache;
+    /* Static, not on the stack: the roster alone is 68 KB, which a desktop's main thread hides
+       and a handheld's task stack does not. The client is single-threaded and this does not
+       recurse, so one is enough. */
+    static struct mesh_ui_store_cache cache;
     memset(&cache, 0, sizeof cache);
 
     char line[1280];

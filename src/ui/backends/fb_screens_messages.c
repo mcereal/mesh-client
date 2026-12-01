@@ -63,16 +63,15 @@ void fb_render_conversations(struct inkcell_draw_state *state,
                              const struct mesh_ui_snapshot *snapshot,
                              struct inkcell_fb_layout *layout) {
     const struct mesh_ui_nav *nav = &snapshot->nav;
-    struct mesh_ui_store view;
-    mesh_ui_store_view(snapshot, &view);
+    const struct mesh_ui_store *view = mesh_ui_store_view_of(snapshot);
 
     /* The list always has rows - All traffic and New message are there with nothing else - so
        an empty client is said on the rows themselves rather than by a screen the list could
        never reach. Every conversation there is is on it, so the heading is the name alone (see
        mesh_ui_chrome_list_title()); what the ring dropped is said in the thread it was dropped
        from, where the messages are. */
-    const uint32_t count = mesh_ui_nav_conversation_count(&view);
-    const uint32_t threads = mesh_ui_nav_conversation_threads(&view);
+    const uint32_t count = mesh_ui_nav_conversation_count(view);
+    const uint32_t threads = mesh_ui_nav_conversation_threads(view);
     char title[96];
     mesh_ui_chrome_list_title(title, sizeof title, inkcell_str(MESH_STR_TAB_MESSAGES), threads,
                               threads, 0U);
@@ -88,7 +87,7 @@ void fb_render_conversations(struct inkcell_draw_state *state,
     /* With a thread open - which is only drawn beside it, on a split frame - the tab's cursor
        indexes the thread's messages, and the list's own place is the thread's conversation,
        found by what it is: see mesh_ui_nav_open_conversation_row(). */
-    const uint32_t cursor = nav->thread_open ? mesh_ui_nav_open_conversation_row(nav, &view)
+    const uint32_t cursor = nav->thread_open ? mesh_ui_nav_open_conversation_row(nav, view)
                                              : nav->cursor[MESH_UI_SCREEN_MESSAGES];
     struct inkcell_fb_list list = fb_list_begin_steps(state, layout, count, cursor, 2U, steps,
                                                       sizeof steps, FB_LIST_ROLE_FEED);
@@ -107,7 +106,7 @@ void fb_render_conversations(struct inkcell_draw_state *state,
     uint32_t i;
     while (inkcell_fb_list_next(&list, &i)) {
         struct mesh_ui_conversation conversation;
-        if (!mesh_ui_nav_conversation_at(&view, i, &conversation)) {
+        if (!mesh_ui_nav_conversation_at(view, i, &conversation)) {
             break;
         }
         const bool is_new = (conversation.kind == MESH_UI_CONVERSATION_NEW);
@@ -148,7 +147,7 @@ void fb_render_conversations(struct inkcell_draw_state *state,
             .accent = is_view,
             .name = conversation.name,
             .age = age,
-            .preview = fb_conversation_preview(&view, &conversation),
+            .preview = fb_conversation_preview(view, &conversation),
             .preview_outbound = conversation.preview_outbound,
             .badge = badge,
             .unread = (conversation.unread > 0U),

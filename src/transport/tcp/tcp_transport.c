@@ -679,21 +679,23 @@ struct mesh_session *mesh_tcp_transport_session(struct mesh_transport *transport
     return state->protocol.self == &state->own_session ? &state->own_session : NULL;
 }
 
-struct mesh_handshake_status mesh_tcp_transport_handshake_status(struct mesh_transport *transport) {
-    struct mesh_handshake_status status;
+void mesh_tcp_transport_handshake_status(struct mesh_transport *transport,
+                                         struct mesh_handshake_status *out) {
+    if (out == NULL) {
+        return;
+    }
     const struct mesh_session *session = mesh_tcp_transport_session(transport);
     if (session == NULL) {
-        memset(&status, 0, sizeof status);
-        return status;
+        memset(out, 0, sizeof *out);
+        return;
     }
-    status = session->handshake;
-    if (status.node_count > MESH_SESSION_MAX_NODES) {
-        status.node_count = MESH_SESSION_MAX_NODES;
+    *out = session->handshake;
+    if (out->node_count > MESH_SESSION_MAX_NODES) {
+        out->node_count = MESH_SESSION_MAX_NODES;
     }
-    if (status.channel_count > MESH_SESSION_MAX_CHANNELS) {
-        status.channel_count = MESH_SESSION_MAX_CHANNELS;
+    if (out->channel_count > MESH_SESSION_MAX_CHANNELS) {
+        out->channel_count = MESH_SESSION_MAX_CHANNELS;
     }
-    return status;
 }
 
 struct mesh_transport *mesh_tcp_transport(void) {

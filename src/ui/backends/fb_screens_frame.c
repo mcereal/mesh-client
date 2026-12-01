@@ -121,9 +121,8 @@ static const struct inkcell_fb_chip *fb_tab_chips(const struct mesh_ui_snapshot 
     static char unread[8];
     static char discovered[8];
 
-    struct mesh_ui_store view;
-    mesh_ui_store_view(snapshot, &view);
-    fb_tab_badge(mesh_ui_nav_unread_total(&view), unread, sizeof unread);
+    const struct mesh_ui_store *view = mesh_ui_store_view_of(snapshot);
+    fb_tab_badge(mesh_ui_nav_unread_total(view), unread, sizeof unread);
     /* Never while the list is up. The store's mark has already caught up by the time a snapshot
        is taken there, so this is zero anyway - said here as well so that a snapshot built by
        hand cannot badge the list it is showing. A node opened from the map is the Nodes tab

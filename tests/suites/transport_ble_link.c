@@ -169,7 +169,8 @@ MESH_TEST_CASE(ble_transport_connect_mock, unit) {
         goto cleanup;
     }
 
-    struct mesh_handshake_status handshake = mesh_ble_transport_handshake_status(ble);
+    struct mesh_handshake_status handshake;
+    mesh_ble_transport_handshake_status(ble, &handshake);
     if (!handshake.request_in_flight || handshake.request_id != to_radio.want_config_id) {
         failure = "handshake state not initialised";
         goto cleanup;
@@ -245,7 +246,7 @@ MESH_TEST_CASE(ble_transport_connect_mock, unit) {
         ble->ops->tick(ble);
     }
 
-    handshake = mesh_ble_transport_handshake_status(ble);
+    mesh_ble_transport_handshake_status(ble, &handshake);
     if (!handshake.has_my_info || handshake.my_info.my_node_num != expected_node_num) {
         failure = "my_info not cached";
         goto cleanup;
@@ -313,7 +314,7 @@ MESH_TEST_CASE(ble_transport_connect_mock, unit) {
        the radio's NodeDB is small enough to have evicted half of it by the next connect, and
        now MyNodeInfo and the config with it, because re-fetching those from nothing on every
        drop is what kept a flapping link from ever finishing a sync. */
-    handshake = mesh_ble_transport_handshake_status(ble);
+    mesh_ble_transport_handshake_status(ble, &handshake);
     if (handshake.request_in_flight || handshake.node_count == 0U || !handshake.has_my_info ||
         handshake.config_complete) {
         failure = "handshake state not cleared on disconnect";

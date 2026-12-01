@@ -347,7 +347,9 @@ static int archive_rewrite(const struct mesh_ui_archive *archive, const char *su
  * the client is single-threaded with the main thread's stack under it.
  */
 static void archive_compact(const struct mesh_ui_archive *archive, const char *subject) {
-    struct mesh_ui_message keep[MESH_UI_ARCHIVE_MAX_MESSAGES];
+    /* Static: a whole conversation is ~150 KB, too large for a handheld's stack, and the archive
+       is the one loop's. archive_read_file() fills it from the start. */
+    static struct mesh_ui_message keep[MESH_UI_ARCHIVE_MAX_MESSAGES];
     uint32_t count = 0U;
     if (archive_read_file(archive, subject, keep, MESH_UI_ARCHIVE_MAX_MESSAGES, &count, NULL) !=
         0) {

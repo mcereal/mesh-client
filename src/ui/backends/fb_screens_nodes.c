@@ -1026,8 +1026,7 @@ void fb_render_node_list(struct inkcell_draw_state *state, const struct mesh_ui_
     const uint32_t me = hs->has_my_info ? hs->my_info.node_num : 0U;
     /* The discs come from the nav layer, which wants a store rather than the handshake alone -
        the same view the conversation list and the picker build, so all three ask one function. */
-    struct mesh_ui_store view;
-    mesh_ui_store_view(snapshot, &view);
+    const struct mesh_ui_store *view = mesh_ui_store_view_of(snapshot);
     /*
      * The chip bar, and under it the nodes the filter kept in the order the sort put them. The
      * nav counts the bar as row 0 (MESH_UI_NODES_LEAD_ROWS); the list drawn here holds only the
@@ -1200,7 +1199,7 @@ void fb_render_node_list(struct inkcell_draw_state *state, const struct mesh_ui_
          * disc already is.
          */
         uint32_t tint = 0U;
-        mesh_ui_nav_target_avatar(&view, node->node_id, 0U, initials, sizeof initials, &tint);
+        mesh_ui_nav_target_avatar(view, node->node_id, 0U, initials, sizeof initials, &tint);
 
         /*
          * The star sits in the marker gutter, beside the name rather than in place of the
