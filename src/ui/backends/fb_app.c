@@ -25,6 +25,7 @@
 
 #include "inkwell/runtime/crash.h"
 
+#include "inkcell/ui/density.h"
 #include "inkcell/ui/widgets/focus.h"
 
 #include <errno.h>
@@ -76,7 +77,13 @@ static void fb_app_render(struct inkcell_draw_state *state, const void *snapshot
      */
     const int step = (int)snapshot->settings.client.text_size * INKCELL_SCALE(1);
     if (!state->scale_pinned) {
-        app->text_base = (int)state->theme->metrics.scale;
+        /* The size the theme would draw at on this panel: its body as a length when the panel's
+           density is known, as inkcell_fb_state_set_theme() works it out, and the theme's own
+           pixel scale only when it is not. Taking the pixel scale regardless drew a 2.8" panel
+           at the Brick's size - twice what its density asks for. */
+        const int fitted = inkcell_scale_for_dp(state->theme->metrics.body_dp, state->ppi,
+                                                inkcell_fb_font(state)->height);
+        app->text_base = inkcell_theme_clamp_scale(state->theme, fitted);
     } else if (snapshot->settings.client.text_size_from_env) {
         app->text_base = 0;
     } else if (app->text_base == 0 || state->scale != app->text_applied) {
