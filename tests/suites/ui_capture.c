@@ -158,6 +158,44 @@ MESH_TEST_CASE(ui_capture_renders_a_snapshot, unit) {
     record_success(test_name);
 }
 
+/*
+ * A panel whose density is known draws at the size that density asks for, frame after frame.
+ *
+ * The text-size step is taken from a base. Unpinned, that base was the theme's own pixel scale -
+ * the Brick's four steps - so the first frame threw away what inkcell_fb_state_set_ppi() had
+ * worked out and a 2.8" 320x240 panel at 143 ppi drew at twice the size its density asks for.
+ */
+MESH_TEST_CASE(ui_capture_text_size_starts_from_the_panel_density, unit) {
+    struct mesh_ui_store store;
+    MESH_TEST_FAIL_IF(mesh_ui_store_init(&store) != 0, "store init failed");
+    mesh_test_nav_populate(&store);
+
+    struct mesh_ui_snapshot snapshot;
+    memset(&snapshot, 0, sizeof snapshot);
+    mesh_ui_store_request_refresh(&store);
+    MESH_TEST_FAIL_IF_CLEANUP(!mesh_ui_store_consume_updates(&store, &snapshot),
+                              mesh_ui_store_shutdown(&store), "no snapshot to render");
+
+    struct inkcell_capture *capture = NULL;
+    MESH_TEST_FAIL_IF_CLEANUP(mesh_ui_capture_open(&capture, 320U, 240U, 0) != 0,
+                              mesh_ui_store_shutdown(&store), "capture open failed");
+    struct inkcell_draw_state *state = inkcell_capture_state(capture);
+    inkcell_fb_state_set_ppi(state, 143U);
+    const int fitted = state->scale;
+
+    inkcell_capture_render(capture, &snapshot);
+    inkcell_capture_render(capture, &snapshot);
+    const int drawn = state->scale;
+
+    inkcell_capture_close(capture);
+    mesh_ui_store_shutdown(&store);
+    MESH_TEST_FAIL_IF(fitted >= (int)inkcell_theme_default()->metrics.scale,
+                      "143 ppi did not fit a smaller scale than the theme's own");
+    MESH_TEST_FAIL_IF(drawn != fitted,
+                      "the frame drew at a scale other than the one the density asks for");
+    record_success(test_name);
+}
+
 /* Whether a pixel is exactly the colour a role names. The capture fabricates 32 bpp with every
    bitfield zero, which is B,G,R,X - the same order pixel_is_background() reads. */
 static bool pixel_is_role(const struct inkcell_capture *capture, const uint8_t *pixel,
