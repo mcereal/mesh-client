@@ -1,3 +1,16 @@
+## [2.79.0](https://github.com/mcereal/mesh-client/compare/v2.78.1...v2.79.0) (2026-12-06)
+
+### Features
+
+* a radio and a panel the firmware around the client supplies ([#510](https://github.com/mcereal/mesh-client/issues/510)) ([0f180d0](https://github.com/mcereal/mesh-client/commit/0f180d060515ba633bccfd69b3da251a0f6664e9))
+* build as an ESP-IDF component ([#507](https://github.com/mcereal/mesh-client/issues/507)) ([414dba2](https://github.com/mcereal/mesh-client/commit/414dba26465889045348a277b692bac631b8ad42)), closes [inkwell#84-87](https://github.com/mcereal/inkwell/issues/84-87) [inkcell#121-124](https://github.com/mcereal/inkcell/issues/121-124)
+
+### Bug Fixes
+
+* keep records of hundreds of kilobytes off the stack ([#509](https://github.com/mcereal/mesh-client/issues/509)) ([cd96206](https://github.com/mcereal/mesh-client/commit/cd96206a7ebe8c61df40c9432e6ddd16201c6a93))
+* **package:** bundle SDL3.dll for MSYS2's sdl2-compat on Windows ([#508](https://github.com/mcereal/mesh-client/issues/508)) ([d65f5ef](https://github.com/mcereal/mesh-client/commit/d65f5ef224aa98fd5cd659e0eb2b321012276c34))
+* **ui:** start the text size from the panel's density, not the theme's pixel scale ([#511](https://github.com/mcereal/mesh-client/issues/511)) ([449b1b2](https://github.com/mcereal/mesh-client/commit/449b1b24de9d47f461386a46f493621c58274017))
+
 ## [2.78.1](https://github.com/mcereal/mesh-client/compare/v2.78.0...v2.78.1) (2026-11-18)
 
 ### Bug Fixes
